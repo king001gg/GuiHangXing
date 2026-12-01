@@ -18,3 +18,7 @@ Thumbs.db
 **/[Bb]uilds/
 **/[Ll]ogs/
 **/[Uu]ser[Ss]ettings/
+# 例外：提交 WebGL 构建产物，供 GitHub Pages 在线试玩
+!GuiHangXing/Builds/
+!GuiHangXing/Builds/WebGL/
+!GuiHangXing/Builds/WebGL/**

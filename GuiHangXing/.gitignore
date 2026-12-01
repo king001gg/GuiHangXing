@@ -4,6 +4,10 @@
 /[Oo]bj/
 /[Bb]uild/
 /[Bb]uilds/
+# WebGL 构建产物需要提交，供 GitHub Pages 在线试玩
+!/Builds/
+!/Builds/WebGL/
+!/Builds/WebGL/**
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/

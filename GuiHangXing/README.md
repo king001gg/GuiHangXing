@@ -2,6 +2,8 @@
 
 这是个可直接用 Unity 打开的工程骨架。打开工程后，编辑器脚本会自动创建可玩原型场景。
 
+**在线试玩（GitHub Pages）：** https://king001gg.github.io/GuiHangXing/
+
 ## 当前环境说明
 
 生成这份工程的机器最初没有安装 Unity，因此无法直接进入 Play Mode。
