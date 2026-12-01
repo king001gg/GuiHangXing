@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桂航星 · UI 效果图</title>
+<style>
+  :root {
+    --bg0: #04060a;
+    --bg1: #0a121c;
+    --ink: #eaf1f6;
+    --ink-dim: #9fb3c4;
+    --ink-faint: #5f7a8e;
+    --gold: #f0b860;
+    --gold-soft: rgba(240, 184, 96, 0.55);
+    --amber: #ff9e4a;
+    --ice: #8fe9de;
+    --red: #ff5c4c;
+    --hair: rgba(234, 241, 246, 0.12);
+    --hair-strong: rgba(234, 241, 246, 0.22);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #020305;
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink);
+  }
+
+  .stage {
+    position: relative;
+    width: 1600px;
+    height: 900px;
+    overflow: hidden;
+    background: var(--bg0);
+    transform-origin: center center;
+    flex: none;
+  }
+
+  .screen { position: absolute; inset: 0; display: none; overflow: hidden; }
+  .screen.active { display: block; }
+
+  .mono {
+    font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .caps {
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+  }
+
+  .display {
+    font-family: "Bahnschrift", "Segoe UI Semibold", "Microsoft YaHei UI", sans-serif;
+    font-weight: 300;
+  }
+
+  .hairline { background: var(--hair); height: 1px; width: 100%; }
+
+  .grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.9'/></svg>");
+    mix-blend-mode: screen;
+  }
+
+  .vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 42%, rgba(0,0,0,0.55) 100%);
+  }
+
+  .bar-top, .bar-bottom {
+    position: absolute;
+    left: 0; right: 0;
+    height: 34px;
+    background: #020305;
+    z-index: 30;
+  }
+  .bar-top { top: 0; }
+  .bar-bottom { bottom: 0; }
+
+  .corner {
+    position: absolute;
+    width: 18px; height: 18px;
+    border-color: rgba(234, 241, 246, 0.35);
+    z-index: 31;
+  }
+  .corner.tl { top: 48px; left: 48px; border-top: 1px solid; border-left: 1px solid; }
+  .corner.tr { top: 48px; right: 48px; border-top: 1px solid; border-right: 1px solid; }
+  .corner.bl { bottom: 48px; left: 48px; border-bottom: 1px solid; border-left: 1px solid; }
+  .corner.br { bottom: 48px; right: 48px; border-bottom: 1px solid; border-right: 1px solid; }
+
+  /* ============================== LOADING ============================== */
+  #loading {
+    background:
+      radial-gradient(ellipse at 50% 38%, #0c1826 0%, #050a12 55%, #020409 100%);
+  }
+
+  .load-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -52%);
+    width: 620px;
+    text-align: center;
+  }
+
+  .load-eyebrow {
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: 0.42em;
+    margin-bottom: 42px;
+  }
+
+  .load-wordmark {
+    font-size: 76px;
+    font-weight: 300;
+    letter-spacing: 0.4em;
+    text-indent: 0.4em;
+    color: #f2e7d3;
+    margin-bottom: 30px;
+    text-shadow: 0 0 42px rgba(240, 184, 96, 0.16);
+  }
+
+  .load-rule {
+    width: 240px;
+    height: 1px;
+    margin: 0 auto 30px auto;
+    background: linear-gradient(90deg, rgba(240,184,96,0), rgba(240,184,96,0.75), rgba(240,184,96,0));
+  }
+
+  .load-mission {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 18px;
+    margin-bottom: 40px;
+  }
+  .load-mission .idx { font-size: 11px; color: var(--gold); letter-spacing: 0.3em; }
+  .load-mission .name { font-size: 20px; color: var(--ink); letter-spacing: 0.28em; }
+  .load-mission .desc { font-size: 11px; color: var(--ink-faint); letter-spacing: 0.2em; }
+
+  .load-track {
+    position: relative;
+    height: 1px;
+    width: 620px;
+    background: rgba(234, 241, 246, 0.12);
+  }
+  .load-fill {
+    position: absolute;
+    left: 0; top: 0;
+    height: 1px;
+    width: 72%;
+    background: linear-gradient(90deg, rgba(143,233,222,0.25), rgba(240,184,96,0.95));
+    box-shadow: 0 0 14px rgba(240, 184, 96, 0.4);
+  }
+  .load-head {
+    position: absolute;
+    left: 72%; top: -3px;
+    width: 7px; height: 7px;
+    background: var(--gold);
+    transform: rotate(45deg);
+    box-shadow: 0 0 12px rgba(240, 184, 96, 0.8);
+  }
+
+  .load-status {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 18px;
+    font-size: 11px;
+    color: var(--ink-dim);
+    letter-spacing: 0.18em;
+  }
+  .load-status .pct { color: var(--ink); }
+
+  .load-checks {
+    margin-top: 26px;
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: 0.18em;
+    min-height: 18px;
+  }
+  .load-checks .arrow { color: var(--gold); margin-right: 10px; }
+
+  .load-meta {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 96px;
+    font-size: 10px;
+    color: rgba(95, 122, 142, 0.75);
+    letter-spacing: 0.26em;
+  }
+
+  .load-scan {
+    position: absolute;
+    left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(143,233,222,0.28), transparent);
+    animation: scan 5.5s linear infinite;
+  }
+  @keyframes scan {
+    0% { top: 8%; opacity: 0; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { top: 92%; opacity: 0; }
+  }
+
+  /* ============================== ENTRY ============================== */
+  #entry { background: #04060a; }
+
+  .entry-photo {
+    position: absolute;
+    inset: 0;
+    background: url("../.playwright-cli/p3-entry.png") center / cover no-repeat;
+    filter: brightness(0.92) saturate(0.96);
+  }
+
+  .entry-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, #04060a 0%, #04060a 49%, rgba(4,6,10,0.96) 58%, rgba(4,6,10,0.72) 70%, rgba(4,6,10,0.18) 82%, rgba(4,6,10,0.04) 100%),
+      linear-gradient(0deg, rgba(4,6,10,0.995) 0%, rgba(4,6,10,0.97) 22%, rgba(4,6,10,0.82) 34%, rgba(4,6,10,0.3) 44%, rgba(4,6,10,0) 52%),
+      linear-gradient(180deg, rgba(4,6,10,0.62) 0%, rgba(4,6,10,0) 18%);
+  }
+
+  .entry-content {
+    position: absolute;
+    left: 96px;
+    top: 128px;
+    width: 620px;
+    z-index: 10;
+  }
+
+  .entry-eyebrow {
+    font-size: 11px;
+    color: var(--ice);
+    opacity: 0.85;
+    letter-spacing: 0.36em;
+    margin-bottom: 30px;
+  }
+
+  .entry-title {
+    font-size: 116px;
+    line-height: 1;
+    font-weight: 300;
+    letter-spacing: 0.16em;
+    color: #f4ecdd;
+    text-shadow: 0 0 60px rgba(240, 184, 96, 0.12);
+  }
+
+  .entry-title-rule {
+    margin-top: 26px;
+    width: 470px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(240,184,96,0.85), rgba(240,184,96,0.12) 70%, transparent);
+  }
+
+  .entry-sub {
+    margin-top: 18px;
+    font-size: 21px;
+    color: var(--ink-dim);
+    letter-spacing: 0.34em;
+  }
+
+  .entry-tagline {
+    margin-top: 22px;
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: 0.22em;
+  }
+
+  .entry-menu {
+    position: absolute;
+    left: 96px;
+    top: 468px;
+    width: 640px;
+    z-index: 10;
+  }
+
+  .menu-item {
+    position: relative;
+    height: 74px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(234, 241, 246, 0.10);
+    padding-left: 0;
+  }
+  .menu-item:first-child { border-top: 1px solid rgba(234, 241, 246, 0.10); }
+
+  .menu-item .num {
+    width: 64px;
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: 0.3em;
+  }
+
+  .menu-item .label {
+    font-size: 27px;
+    color: rgba(234, 241, 246, 0.72);
+    letter-spacing: 0.14em;
+    transition: none;
+  }
+
+  .menu-item .arrow {
+    position: absolute;
+    right: 14px;
+    font-family: "Cascadia Mono", monospace;
+    font-size: 18px;
+    color: transparent;
+  }
+
+  .menu-item .desc {
+    position: absolute;
+    left: 64px;
+    bottom: 8px;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: transparent;
+  }
+
+  .menu-item.active .num { color: var(--gold); }
+  .menu-item.active .label { color: #f4ecdd; }
+  .menu-item.active .arrow { color: var(--gold); }
+  .menu-item.active .desc { color: rgba(240, 184, 96, 0.8); }
+  .menu-item.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 16px;
+    bottom: 16px;
+    width: 2px;
+    background: linear-gradient(180deg, rgba(240,184,96,0.1), rgba(240,184,96,0.95), rgba(240,184,96,0.1));
+  }
+  .menu-item.active {
+    background: linear-gradient(90deg, rgba(240, 184, 96, 0.075), rgba(240, 184, 96, 0) 72%);
+  }
+
+  .entry-meta {
+    position: absolute;
+    left: 96px;
+    bottom: 84px;
+    width: 640px;
+    z-index: 10;
+  }
+  .entry-meta .rule { width: 100%; height: 1px; background: var(--hair); margin-bottom: 12px; }
+  .entry-meta .row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--ink-faint);
+    letter-spacing: 0.2em;
+  }
+
+  .entry-annotation {
+    position: absolute;
+    right: 96px;
+    bottom: 96px;
+    text-align: right;
+    z-index: 10;
+    width: 340px;
+    padding: 20px 22px 18px 22px;
+    background: linear-gradient(90deg, rgba(4,6,10,0) 0%, rgba(4,6,10,0.86) 32%, rgba(4,6,10,0.92) 100%);
+  }
+  .entry-annotation .rule { width: 220px; height: 1px; background: rgba(234,241,246,0.22); margin: 0 0 12px auto; }
+  .entry-annotation .l1 { font-size: 11px; color: var(--ink-dim); letter-spacing: 0.26em; }
+  .entry-annotation .l2 { margin-top: 8px; font-size: 10px; color: rgba(95,122,142,0.9); letter-spacing: 0.2em; }
+
+  .entry-topright {
+    position: absolute;
+    right: 96px;
+    top: 94px;
+    text-align: right;
+    z-index: 10;
+    font-size: 10px;
+    color: rgba(95, 122, 142, 0.85);
+    letter-spacing: 0.28em;
+    line-height: 2;
+  }
+
+  /* ============================== FLIGHT ============================== */
+  #flight { background: #04060a; }
+
+  .flight-photo {
+    position: absolute;
+    inset: 0;
+    background: url("../.playwright-cli/p3-flight.png") center / cover no-repeat;
+  }
+
+  .fx-scrim-left {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 740px;
+    background: linear-gradient(90deg, #04060a 0%, #04060a 64%, rgba(4,6,10,0.94) 74%, rgba(4,6,10,0.55) 88%, rgba(4,6,10,0) 100%);
+  }
+  .fx-scrim-right {
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 780px;
+    background: linear-gradient(270deg, #04060a 0%, #04060a 58%, rgba(4,6,10,0.92) 74%, rgba(4,6,10,0.45) 90%, rgba(4,6,10,0) 100%);
+  }
+  .fx-scrim-top {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 200px;
+    background: linear-gradient(180deg, rgba(4,6,10,0.97) 0%, rgba(4,6,10,0.88) 38%, rgba(4,6,10,0.42) 70%, rgba(4,6,10,0) 100%);
+  }
+  .fx-scrim-bottom {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 360px;
+    background: linear-gradient(0deg, rgba(4,6,10,0.99) 0%, rgba(4,6,10,0.96) 46%, rgba(4,6,10,0.72) 70%, rgba(4,6,10,0.28) 86%, rgba(4,6,10,0) 100%);
+  }
+  .fx-scrim-mid {
+    position: absolute;
+    left: 260px; right: 260px;
+    top: 574px; height: 110px;
+    background: radial-gradient(ellipse at 50% 50%, rgba(4,6,10,0.94) 0%, rgba(4,6,10,0.7) 52%, rgba(4,6,10,0) 76%);
+  }
+
+  .fx-topline {
+    position: absolute;
+    left: 72px; right: 72px; top: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+  }
+  .fx-mission { font-size: 10px; color: var(--ice); opacity: 0.9; letter-spacing: 0.32em; }
+  .fx-clock { font-size: 12px; color: var(--ink-dim); letter-spacing: 0.18em; }
+
+  .fx-warning {
+    position: absolute;
+    left: 50%;
+    top: 46px;
+    transform: translateX(-50%);
+    min-width: 560px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 22px;
+    border-left: 2px solid var(--amber);
+    background: linear-gradient(90deg, rgba(70, 38, 14, 0.55), rgba(70, 38, 14, 0.15) 70%, rgba(70, 38, 14, 0));
+    z-index: 10;
+  }
+  .fx-warning .k { font-size: 11px; color: var(--amber); letter-spacing: 0.24em; }
+  .fx-warning .v { font-size: 12px; color: #ffd7ab; letter-spacing: 0.14em; }
+
+  .fx-spine {
+    position: absolute;
+    left: 96px;
+    top: 118px;
+    width: 470px;
+    z-index: 10;
+  }
+  .fx-label {
+    font-size: 10px;
+    color: var(--ink-faint);
+    letter-spacing: 0.34em;
+  }
+  .fx-alt-row {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .fx-alt {
+    font-size: 104px;
+    line-height: 0.9;
+    font-weight: 200;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+    text-shadow: 0 0 40px rgba(143, 233, 222, 0.12);
+  }
+  .fx-alt-unit { font-size: 15px; color: var(--ink-dim); letter-spacing: 0.24em; }
+
+  .fx-spine .hairline { margin: 26px 0 18px 0; width: 430px; }
+
+  .fx-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+    row-gap: 16px;
+    width: 430px;
+  }
+  .fx-cell { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid rgba(234,241,246,0.08); padding-bottom: 8px; }
+  .fx-cell .k { font-size: 9px; color: var(--ink-faint); letter-spacing: 0.24em; }
+  .fx-cell .v { font-family: "Cascadia Mono", monospace; font-size: 15px; color: var(--ink); letter-spacing: 0.06em; }
+  .fx-cell .v.warn { color: var(--amber); }
+
+  .tape {
+    position: absolute;
+    top: 200px;
+    bottom: 260px;
+    width: 84px;
+    z-index: 10;
+    background: linear-gradient(180deg, rgba(4,6,10,0) 0%, rgba(4,6,10,0.74) 10%, rgba(4,6,10,0.74) 90%, rgba(4,6,10,0) 100%);
+  }
+  .tape.left { left: 4px; }
+  .tape.right { right: 4px; }
+  .tape .rail {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 1px;
+    background: rgba(234, 241, 246, 0.35);
+  }
+  .tape.left .rail { right: 10px; }
+  .tape.right .rail { left: 10px; }
+  .tape .tick {
+    position: absolute;
+    width: 10px;
+    height: 1px;
+    background: rgba(234, 241, 246, 0.4);
+  }
+  .tape.left .tick { right: 10px; }
+  .tape.right .tick { left: 10px; }
+  .tape .num {
+    position: absolute;
+    width: 56px;
+    font-family: "Cascadia Mono", monospace;
+    font-size: 9px;
+    color: var(--ink-dim);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .tape.left .num { right: 24px; text-align: right; }
+  .tape.right .num { left: 24px; text-align: left; }
+  .tape .marker {
+    position: absolute;
+    width: 0; height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+  }
+  .tape.left .marker { right: 34px; border-left: 7px solid var(--gold); }
+  .tape.right .marker { left: 34px; border-right: 7px solid var(--gold); }
+  .tape .cap {
+    position: absolute;
+    bottom: -34px;
+    width: 100%;
+    text-align: center;
+    font-size: 9px;
+    color: var(--ink-faint);
+    letter-spacing: 0.24em;
+  }
+  .tape .cap.top { top: -34px; bottom: auto; }
+
+  .fx-state {
+    position: absolute;
+    right: 72px;
+    top: 118px;
+    width: 258px;
+    z-index: 10;
+    padding: 4px 18px 10px 18px;
+    background: linear-gradient(270deg, rgba(4,6,10,0.97) 0%, rgba(4,6,10,0.9) 70%, rgba(4,6,10,0.72) 100%);
+  }
+  .fx-state .row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 52px;
+    border-bottom: 1px solid rgba(234, 241, 246, 0.10);
+  }
+  .fx-state .row:first-child { border-top: 1px solid rgba(234, 241, 246, 0.10); }
+  .fx-state .k { font-size: 9px; color: var(--ink-faint); letter-spacing: 0.24em; }
+  .fx-state .v { font-family: "Cascadia Mono", monospace; font-size: 15px; color: var(--ink); }
+  .fx-state .v.warn { color: var(--amber); }
+  .fx-state .v.gold { color: var(--gold); }
+
+  .fx-esc {
+    position: absolute;
+    right: 72px;
+    bottom: 164px;
+    font-size: 10px;
+    color: var(--ink-faint);
+    letter-spacing: 0.22em;
+    z-index: 10;
+  }
+  .fx-esc b { color: var(--ink-dim); font-weight: 400; }
+
+  .timeline {
+    position: absolute;
+    left: 96px;
+    bottom: 292px;
+    width: 400px;
+    z-index: 10;
+  }
+  .timeline .title { font-size: 9px; color: var(--ink-faint); letter-spacing: 0.34em; margin-bottom: 16px; }
+  .timeline .line { position: absolute; left: 3px; top: 44px; bottom: 6px; width: 1px; background: rgba(234,241,246,0.16); }
+  .ev { position: relative; padding-left: 26px; margin-bottom: 18px; }
+  .ev::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 6px;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: rgba(143, 233, 222, 0.9);
+    box-shadow: 0 0 8px rgba(143, 233, 222, 0.5);
+  }
+  .ev.warn::before { background: var(--amber); box-shadow: 0 0 8px rgba(255, 158, 74, 0.6); }
+  .ev.dim::before { background: rgba(159, 179, 196, 0.5); box-shadow: none; }
+  .ev .t { font-family: "Cascadia Mono", monospace; font-size: 10px; color: var(--ink-faint); letter-spacing: 0.1em; }
+  .ev .d { font-size: 13px; color: #d7e3ec; letter-spacing: 0.08em; margin-top: 3px; }
+  .ev.warn .d { color: #ffd7ab; }
+
+  .fx-hint {
+    position: absolute;
+    left: 50%;
+    top: 626px;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 0.26em;
+    color: rgba(255, 158, 74, 0.85);
+    z-index: 10;
+    white-space: nowrap;
+  }
+
+  .pitch {
+    position: absolute;
+    left: 50%;
+    bottom: 168px;
+    transform: translateX(-50%);
+    width: 780px;
+    height: 84px;
+    z-index: 10;
+    background: linear-gradient(180deg, rgba(4,6,10,0) 0%, rgba(4,6,10,0.82) 26%, rgba(4,6,10,0.94) 100%);
+  }
+  .pitch .rail { position: absolute; left: 0; right: 0; top: 26px; height: 1px; background: rgba(234,241,246,0.28); }
+  .pitch .center-gap { position: absolute; left: 50%; top: 26px; width: 46px; height: 1px; background: rgba(4,6,10,0.9); transform: translateX(-50%); }
+  .pitch .center-mark { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid var(--gold); }
+  .pitch .tk { position: absolute; top: 26px; width: 1px; height: 8px; background: rgba(234,241,246,0.4); }
+  .pitch .tk.major { height: 13px; background: rgba(234,241,246,0.6); }
+  .pitch .tl { position: absolute; top: 44px; transform: translateX(-50%); font-family: "Cascadia Mono", monospace; font-size: 9px; color: var(--ink-faint); }
+  .pitch .cap { position: absolute; left: 0; top: 4px; font-size: 9px; color: var(--ink-faint); letter-spacing: 0.3em; }
+  .pitch .read { position: absolute; right: 0; top: 4px; font-family: "Cascadia Mono", monospace; font-size: 12px; color: var(--gold); letter-spacing: 0.08em; }
+
+  .ghost-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 62px;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 14px;
+    z-index: 10;
+  }
+  .ghost {
+    width: 196px;
+    height: 46px;
+    border: 1px solid rgba(143, 233, 222, 0.28);
+    background: rgba(6, 14, 20, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+  }
+  .ghost.active {
+    border-color: rgba(240, 184, 96, 0.7);
+    background: linear-gradient(180deg, rgba(240,184,96,0.16), rgba(240,184,96,0.05));
+  }
+  .ghost .k {
+    font-family: "Cascadia Mono", monospace;
+    font-size: 9px;
+    color: var(--ink-faint);
+    letter-spacing: 0.14em;
+  }
+  .ghost .t { font-size: 13px; color: #cfe8e2; letter-spacing: 0.16em; }
+  .ghost.active .t { color: #ffe4b8; }
+
+  /* ============================== RESULT ============================== */
+  #result { background: #04060a; }
+
+  .result-photo {
+    position: absolute;
+    inset: 0;
+    background: url("../.playwright-cli/p2-result.png") center / cover no-repeat;
+    filter: brightness(0.55) saturate(0.8);
+  }
+  .result-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 28% 40%, rgba(30, 20, 12, 0.22) 0%, rgba(4, 6, 10, 0) 55%),
+      linear-gradient(90deg, rgba(4,6,10,0.975) 0%, rgba(4,6,10,0.955) 60%, rgba(4,6,10,0.94) 100%);
+    backdrop-filter: blur(3px);
+  }
+
+  .res-left {
+    position: absolute;
+    left: 96px;
+    top: 122px;
+    width: 520px;
+    z-index: 10;
+  }
+
+  .res-eyebrow { font-size: 10px; color: var(--ice); opacity: 0.85; letter-spacing: 0.36em; }
+
+  .res-en {
+    margin-top: 24px;
+    font-size: 84px;
+    font-weight: 200;
+    letter-spacing: 0.16em;
+    color: var(--ink);
+    line-height: 1;
+  }
+
+  .res-cn {
+    margin-top: 16px;
+    font-size: 26px;
+    color: #ff8a72;
+    letter-spacing: 0.34em;
+  }
+
+  .res-reason {
+    margin-top: 26px;
+    font-size: 14px;
+    color: var(--ink-dim);
+    letter-spacing: 0.1em;
+    line-height: 1.9;
+  }
+
+  .res-actions {
+    position: absolute;
+    left: 96px;
+    bottom: 118px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    z-index: 10;
+  }
+  .res-action {
+    font-size: 14px;
+    color: var(--ink-dim);
+    letter-spacing: 0.18em;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(234,241,246,0.16);
+    width: 240px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .res-action.primary { color: var(--gold); border-bottom-color: rgba(240,184,96,0.55); }
+
+  .res-chart-wrap {
+    position: absolute;
+    right: 96px;
+    top: 150px;
+    width: 860px;
+    z-index: 10;
+  }
+  .res-chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--hair);
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+  }
+  .res-chart-head .l { font-size: 10px; color: var(--ink-faint); letter-spacing: 0.3em; }
+  .res-chart-head .legend { display: flex; gap: 26px; font-size: 10px; letter-spacing: 0.2em; color: var(--ink-dim); }
+  .res-chart-head .legend i { display: inline-block; width: 14px; height: 1px; vertical-align: middle; margin-right: 8px; }
+  .res-chart-head .legend .alt i { background: var(--ice); }
+  .res-chart-head .legend .spd i { background: var(--gold); }
+
+  .res-chart {
+    position: relative;
+    width: 860px;
+    height: 300px;
+  }
+  .res-chart .gridline { position: absolute; background: rgba(234,241,246,0.08); }
+  .res-chart .gl-h { left: 0; right: 0; height: 1px; }
+  .res-chart .gl-v { top: 0; bottom: 0; width: 1px; }
+  .res-chart svg { position: absolute; inset: 0; overflow: visible; }
+  .res-axis-l { position: absolute; left: 0; top: 0; font-family: "Cascadia Mono", monospace; font-size: 9px; color: var(--ink-faint); }
+  .res-axis-b { position: absolute; right: 0; bottom: -24px; font-size: 9px; color: var(--ink-faint); letter-spacing: 0.2em; }
+
+  .res-stats {
+    position: absolute;
+    right: 96px;
+    top: 548px;
+    width: 860px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    column-gap: 20px;
+    z-index: 10;
+  }
+  .res-stat { border-top: 1px solid rgba(234,241,246,0.18); padding-top: 14px; }
+  .res-stat .k { font-size: 9px; color: var(--ink-faint); letter-spacing: 0.26em; }
+  .res-stat .v { margin-top: 10px; font-family: "Cascadia Mono", monospace; font-size: 30px; color: var(--ink); letter-spacing: 0.02em; }
+  .res-stat .u { font-size: 11px; color: var(--ink-faint); margin-left: 6px; letter-spacing: 0.12em; }
+  .res-stat.warn .v { color: var(--amber); }
+
+  .res-seal {
+    position: absolute;
+    right: 104px;
+    bottom: 96px;
+    width: 124px;
+    height: 124px;
+    border: 2px solid rgba(192, 57, 43, 0.85);
+    color: rgba(192, 57, 43, 0.92);
+    transform: rotate(-7deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    letter-spacing: 0.12em;
+    z-index: 10;
+    box-shadow: inset 0 0 0 3px rgba(4,6,10,0.55), inset 0 0 0 4px rgba(192,57,43,0.55);
+    opacity: 0.9;
+  }
+  .res-seal .sub {
+    position: absolute;
+    bottom: 10px; left: 0; right: 0;
+    text-align: center;
+    font-family: "Cascadia Mono", monospace;
+    font-size: 7px;
+    letter-spacing: 0.2em;
+  }
+
+  .res-topright {
+    position: absolute;
+    right: 96px;
+    top: 96px;
+    text-align: right;
+    font-size: 10px;
+    color: var(--ink-faint);
+    letter-spacing: 0.3em;
+    line-height: 2;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- ================= LOADING ================= -->
+  <section class="screen" id="loading">
+    <div class="load-scan"></div>
+    <div class="load-wrap">
+      <div class="load-eyebrow caps">GUI HANG XING · MISSION CONTROL</div>
+      <div class="load-wordmark display">桂航星</div>
+      <div class="load-rule"></div>
+      <div class="load-mission">
+        <span class="idx mono">MISSION 02</span>
+        <span class="name">发射入轨</span>
+        <span class="desc mono">70 KM · 2000 M/S</span>
+      </div>
+      <div class="load-track">
+        <div class="load-fill"></div>
+        <div class="load-head"></div>
+      </div>
+      <div class="load-status">
+        <span class="caps">LOADING FLIGHT SYSTEMS</span>
+        <span class="pct mono">72%</span>
+      </div>
+      <div class="load-checks mono"><span class="arrow">▸</span>推进剂加注 · 惯性导航校准 · 发射台清空</div>
+    </div>
+    <div class="load-meta caps">BUILD 2026.11.15 · WEBGL 2.0 · 1600 × 900</div>
+    <div class="grain"></div>
+  </section>
+
+  <!-- ================= ENTRY ================= -->
+  <section class="screen" id="entry">
+    <div class="entry-photo"></div>
+    <div class="entry-scrim"></div>
+    <div class="bar-top"></div>
+    <div class="bar-bottom"></div>
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+
+    <div class="entry-topright mono caps">GHX · LAUNCH COMPLEX 02<br>2026 / DUSK</div>
+
+    <div class="entry-content">
+      <div class="entry-eyebrow mono caps">GUI HANG XING · LAUNCH SIMULATOR</div>
+      <div class="entry-title display">桂航星</div>
+      <div class="entry-title-rule"></div>
+      <div class="entry-sub">运载火箭发射模拟</div>
+      <div class="entry-tagline mono">点火升空 · 重力转向 · 控制 MAX Q · 级间分离</div>
+    </div>
+
+    <div class="entry-menu">
+      <div class="menu-item active">
+        <div class="num mono">01</div>
+        <div class="label">开始发射 · 第二关</div>
+        <div class="desc mono">TARGET 70 KM · 2000 M/S</div>
+        <div class="arrow mono">→</div>
+      </div>
+      <div class="menu-item">
+        <div class="num mono">02</div>
+        <div class="label">原型任务 · 四关卡</div>
+      </div>
+      <div class="menu-item">
+        <div class="num mono">03</div>
+        <div class="label">操作说明 · 键位</div>
+      </div>
+    </div>
+
+    <div class="entry-meta">
+      <div class="rule"></div>
+      <div class="row mono">
+        <span>V2.0 · UNITY 2022.3 · WEBGL</span>
+        <span>1600 × 900 · 60 FPS TARGET</span>
+      </div>
+    </div>
+
+    <div class="entry-annotation">
+      <div class="rule"></div>
+      <div class="l1 mono caps">LC-02 · 黄昏</div>
+      <div class="l2 mono caps">WIND 3.2 M/S · VIS 12 KM</div>
+    </div>
+
+    <div class="vignette"></div>
+    <div class="grain"></div>
+  </section>
+
+  <!-- ================= FLIGHT ================= -->
+  <section class="screen" id="flight">
+    <div class="flight-photo"></div>
+    <div class="fx-scrim-left"></div>
+    <div class="fx-scrim-right"></div>
+    <div class="fx-scrim-top"></div>
+    <div class="fx-scrim-bottom"></div>
+    <div class="fx-scrim-mid"></div>
+
+    <div class="fx-topline">
+      <div class="fx-mission mono">MISSION 02 · ASCENT</div>
+      <div class="fx-clock mono">T+ 00:08.8</div>
+    </div>
+
+    <div class="fx-warning">
+      <span class="k mono">MAX Q</span>
+      <span class="v mono">132.0 KPA — THROTTLE DOWN</span>
+    </div>
+
+    <div class="fx-spine">
+      <div class="fx-label mono caps">ALTITUDE · KM</div>
+      <div class="fx-alt-row">
+        <div class="fx-alt mono">2.1</div>
+        <div class="fx-alt-unit mono caps">KM</div>
+      </div>
+      <div class="hairline"></div>
+      <div class="fx-grid">
+        <div class="fx-cell"><span class="k caps">SPEED</span><span class="v">524 <span style="font-size:10px;color:#5f7a8e">M/S</span></span></div>
+        <div class="fx-cell"><span class="k caps">T+</span><span class="v">00:08.8</span></div>
+        <div class="fx-cell"><span class="k caps">THROTTLE</span><span class="v">70%</span></div>
+        <div class="fx-cell"><span class="k caps">STAGE</span><span class="v">01 / 03</span></div>
+        <div class="fx-cell"><span class="k caps">DV LEFT</span><span class="v">391 <span style="font-size:10px;color:#5f7a8e">M/S</span></span></div>
+        <div class="fx-cell"><span class="k caps">BATTERY</span><span class="v">100%</span></div>
+      </div>
+    </div>
+
+    <div class="tape left">
+      <div class="rail"></div>
+      <div class="cap mono caps">ALT</div>
+      <!-- ticks and numbers -->
+      <script>/* placeholder replaced by JS */</script>
+      <div id="altTape"></div>
+      <div class="marker" style="top:47%"></div>
+    </div>
+    <div class="tape right">
+      <div class="rail"></div>
+      <div class="cap mono caps">SPD</div>
+      <div id="spdTape"></div>
+      <div class="marker" style="top:47%"></div>
+    </div>
+
+    <div class="fx-state">
+      <div class="row"><span class="k caps">MAX Q</span><span class="v warn">132.0 KPA</span></div>
+      <div class="row"><span class="k caps">THROTTLE</span><span class="v">70%</span></div>
+      <div class="row"><span class="k caps">STAGE</span><span class="v">01 / 03</span></div>
+      <div class="row"><span class="k caps">SAS</span><span class="v gold">HOLD</span></div>
+      <div class="row"><span class="k caps">GRAVITY TURN</span><span class="v">待命</span></div>
+    </div>
+
+    <div class="fx-esc mono"><b>ESC</b> 返回菜单</div>
+
+    <div class="timeline">
+      <div class="title mono caps">MISSION TIMELINE</div>
+      <div class="line"></div>
+      <div class="ev warn"><div class="t mono">T+05</div><div class="d">警告 · MAX Q 超限</div></div>
+      <div class="ev"><div class="t mono">T+00</div><div class="d">点火升空</div></div>
+      <div class="ev dim"><div class="t mono">T−10</div><div class="d">倒计时开始</div></div>
+    </div>
+
+    <div class="fx-hint mono">动压超限 · 把油门降到 70% 以下</div>
+
+    <div class="pitch">
+      <div class="rail"></div>
+      <div class="center-gap"></div>
+      <div class="center-mark"></div>
+      <div class="cap mono caps">HORIZON</div>
+      <div class="read mono">PITCH 0.0°</div>
+      <div id="pitchTicks"></div>
+    </div>
+
+    <div class="ghost-bar">
+      <div class="ghost"><span class="k mono">A / ←</span><span class="t">左压杆</span></div>
+      <div class="ghost"><span class="k mono">D / →</span><span class="t">右压杆</span></div>
+      <div class="ghost"><span class="k mono">S / W</span><span class="t">油门</span></div>
+      <div class="ghost active"><span class="k mono">SPACE</span><span class="t">分离</span></div>
+      <div class="ghost"><span class="k mono">T</span><span class="t">SAS</span></div>
+    </div>
+
+    <div class="vignette"></div>
+    <div class="grain"></div>
+  </section>
+
+  <!-- ================= RESULT ================= -->
+  <section class="screen" id="result">
+    <div class="result-photo"></div>
+    <div class="result-scrim"></div>
+    <div class="bar-top"></div>
+    <div class="bar-bottom"></div>
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+
+    <div class="res-topright mono caps">MISSION 02 · DEBRIEF<br>GUI HANG XING / 2026</div>
+
+    <div class="res-left">
+      <div class="res-eyebrow mono caps">MISSION 02 · DEBRIEF</div>
+      <div class="res-en display">FAILURE</div>
+      <div class="res-cn">发射失败</div>
+      <div class="res-reason">燃料耗尽，未达到 70 KM 入轨条件。<br>最高 42.31 KM，最大速度 867 M/S。</div>
+    </div>
+
+    <div class="res-actions">
+      <div class="res-action primary"><span>重新发射</span><span class="mono">R ↻</span></div>
+      <div class="res-action"><span>返回菜单</span><span class="mono">ESC ←</span></div>
+    </div>
+
+    <div class="res-chart-wrap">
+      <div class="res-chart-head">
+        <div class="l mono caps">FLIGHT TELEMETRY / 99.9 S</div>
+        <div class="legend">
+          <span class="alt"><i></i>高度</span>
+          <span class="spd"><i></i>水平速度</span>
+        </div>
+      </div>
+      <div class="res-chart">
+        <div class="gridline gl-h" style="top:0"></div>
+        <div class="gridline gl-h" style="top:75px"></div>
+        <div class="gridline gl-h" style="top:150px"></div>
+        <div class="gridline gl-h" style="top:225px"></div>
+        <div class="gridline gl-h" style="top:300px"></div>
+        <div class="gridline gl-v" style="left:0"></div>
+        <div class="gridline gl-v" style="left:215px"></div>
+        <div class="gridline gl-v" style="left:430px"></div>
+        <div class="gridline gl-v" style="left:645px"></div>
+        <div class="gridline gl-v" style="left:860px"></div>
+        <svg width="860" height="300" viewBox="0 0 860 300" preserveAspectRatio="none">
+          <polyline fill="none" stroke="#8fe9de" stroke-width="2" points="0,298 90,288 180,270 270,244 360,214 450,186 540,160 630,138 720,120 790,112 860,108" />
+          <polyline fill="none" stroke="#f0b860" stroke-width="2" points="0,298 60,260 120,220 170,176 210,150 260,166 320,196 380,222 450,244 540,262 640,276 740,286 860,292" />
+        </svg>
+        <div class="res-axis-l mono">0</div>
+        <div class="res-axis-b mono caps">TIME →</div>
+      </div>
+    </div>
+
+    <div class="res-stats">
+      <div class="res-stat"><div class="k caps">用时</div><div class="v">99.9<span class="u">S</span></div></div>
+      <div class="res-stat"><div class="k caps">最高高度</div><div class="v">42.31<span class="u">KM</span></div></div>
+      <div class="res-stat"><div class="k caps">最大速度</div><div class="v">867<span class="u">M/S</span></div></div>
+      <div class="res-stat warn"><div class="k caps">峰值动压</div><div class="v">242.4<span class="u">KPA</span></div></div>
+    </div>
+
+    <div class="res-seal">未达<div class="sub">GHX · 02</div></div>
+
+    <div class="vignette"></div>
+    <div class="grain"></div>
+  </section>
+
+</div>
+
+<script>
+  // ---- screen switch ----
+  var params = new URLSearchParams(location.search);
+  var screen = params.get("screen") || "entry";
+  document.querySelectorAll(".screen").forEach(function (el) { el.classList.remove("active"); });
+  var target = document.getElementById(screen);
+  if (target) target.classList.add("active");
+
+  // ---- fit 1600x900 stage into viewport ----
+  function fit() {
+    var stage = document.getElementById("stage");
+    var scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    stage.style.transform = "scale(" + scale + ")";
+  }
+  fit();
+  window.addEventListener("resize", fit);
+
+  // ---- altitude / speed tapes ----
+  function buildTape(container, values, unit, side) {
+    if (!container) return;
+    var el = container.parentElement;
+    var html = "";
+    values.forEach(function (v, i) {
+      var top = 6 + i * 9; // percent
+      var major = i % 2 === 0;
+      html += '<div class="tick" style="top:' + top + '%;' + (major ? "" : 'width:6px;opacity:.6') + '"></div>';
+      if (major) {
+        html += '<div class="num" style="top:' + (top - 2) + '%">' + v + '</div>';
+      }
+    });
+    el.querySelector(".rail").insertAdjacentHTML("afterend", html);
+  }
+  buildTape(document.getElementById("altTape"), [40, 30, 20, 10, 0, 0, 0], "KM", "left");
+  buildTape(document.getElementById("spdTape"), [2000, 1500, 1000, 500, 0, 0, 0], "M/S", "right");
+
+  // ---- pitch ladder ticks ----
+  var pitch = document.getElementById("pitchTicks");
+  if (pitch) {
+    var angles = [-30, -15, 0, 15, 30, 45, 60, 75, 90];
+    var w = 780, inner = 640;
+    angles.forEach(function (a) {
+      var t = (a + 30) / 120;
+      var x = (w - inner) / 2 + t * inner;
+      var major = a % 30 === 0;
+      pitch.insertAdjacentHTML("beforeend",
+        '<div class="tk ' + (major ? "major" : "") + '" style="left:' + x + 'px"></div>');
+      if (major) {
+        pitch.insertAdjacentHTML("beforeend",
+          '<div class="tl" style="left:' + x + 'px">' + a + "°</div>");
+      }
+    });
+  }
+</script>
+</body>
+</html>

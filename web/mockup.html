@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>桂航星 · three.js 视觉预览</title>
+<style>
+  :root {
+    --gold: #ffc44d;
+    --cyan: #8bffe0;
+    --white: #e7f6ff;
+    --dim: #7f99a4;
+    --panel: rgba(3, 10, 16, 0.86);
+    --teal: #0a4a53;
+    --teal-hi: #0d6b74;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #05080c; color: var(--white);
+    font-family: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+
+  #ui { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #ui::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(125% 95% at 50% 44%, transparent 52%, rgba(0, 0, 0, 0.55) 100%);
+  }
+  body[data-mode="menu"] .flight { display: none; }
+  body[data-mode="flight"] .menu { display: none; }
+
+  /* ============ 入口菜单 ============ */
+  .menu-panel {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 45%;
+    padding: 5.6vh 4.6vw 4.2vh;
+    background: linear-gradient(90deg, rgba(2, 8, 12, 0.985) 0%, rgba(2, 8, 12, 0.94) 62%, rgba(2, 8, 12, 0) 100%);
+    display: flex; flex-direction: column;
+  }
+  .menu-panel::after {
+    content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 3px;
+    background: linear-gradient(180deg, rgba(255, 196, 77, 0.05), rgba(255, 196, 77, 0.85), rgba(255, 196, 77, 0.05));
+  }
+  .brand {
+    font-size: clamp(58px, 7.6vw, 122px); font-weight: 600; line-height: 1;
+    letter-spacing: 0.05em; color: var(--gold);
+    text-shadow: 0 0 46px rgba(255, 178, 50, 0.28);
+    margin: 1vh 0 0;
+  }
+  .brand-en {
+    margin-top: 2.6vh; color: var(--cyan);
+    font-size: clamp(11px, 1.02vw, 19px); letter-spacing: 0.24em; font-weight: 400;
+  }
+  .brand-sub {
+    margin-top: 2.2vh; font-size: clamp(20px, 1.95vw, 34px);
+    letter-spacing: 0.08em; color: var(--white);
+  }
+  .rule {
+    width: 27vw; max-width: 470px; height: 2px; margin: 3vh 0;
+    background: linear-gradient(90deg, rgba(255, 196, 77, 0.9), rgba(255, 196, 77, 0));
+  }
+  .tag { margin: 0 0 0.9vh; font-size: clamp(14px, 1.16vw, 21px); letter-spacing: 0.04em; color: #d6eaf3; }
+  .tag.dim { color: var(--dim); }
+  .menu-actions { margin-top: auto; display: flex; flex-direction: column; }
+  .btn {
+    pointer-events: auto; cursor: pointer;
+    width: min(30vw, 520px); height: clamp(50px, 6.4vh, 88px);
+    margin-top: 1.5vh; padding: 0 2vw;
+    border: 1px solid rgba(139, 255, 224, 0.22); border-radius: 2px;
+    background: linear-gradient(180deg, var(--teal-hi), var(--teal));
+    color: #fff; font-family: inherit; letter-spacing: 0.08em;
+    font-size: clamp(15px, 1.42vw, 25px);
+    transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); filter: brightness(1.14); }
+  .btn:active { transform: translateY(1px); filter: brightness(0.92); }
+  .btn.primary {
+    background: linear-gradient(90deg, #6f4407, #b06f0c 70%, #c9840f);
+    border-color: rgba(255, 196, 77, 0.5);
+    box-shadow: 0 0 34px rgba(255, 170, 40, 0.2), inset 0 0 24px rgba(255, 196, 77, 0.12);
+  }
+  .menu-hint {
+    margin-top: 2.2vh;
+    color: var(--dim); font-size: clamp(10px, 0.92vw, 16px); letter-spacing: 0.06em;
+  }
+  .menu-version {
+    margin-top: 1.1vh;
+    color: #4f6470; font-size: clamp(10px, 0.9vw, 15px); letter-spacing: 0.1em;
+  }
+  .objective-card {
+    position: absolute; right: 3vw; bottom: 4.6vh; width: 26vw; min-width: 300px;
+    padding: 2vh 1.7vw; background: var(--panel);
+    border: 1px solid rgba(255, 196, 77, 0.16);
+    border-left: 3px solid rgba(255, 196, 77, 0.75);
+    backdrop-filter: blur(3px);
+  }
+  .card-title { color: var(--gold); font-size: clamp(16px, 1.35vw, 24px); letter-spacing: 0.06em; }
+  .card-body {
+    margin-top: 1.2vh; color: #cfe4ee;
+    font-size: clamp(12px, 1.02vw, 18px); line-height: 1.75; letter-spacing: 0.02em;
+  }
+  .mock-chip {
+    position: absolute; right: 3vw; top: 3vh;
+    padding: 0.7vh 1vw; border: 1px solid rgba(139, 255, 224, 0.25);
+    color: rgba(139, 255, 224, 0.8); font-size: clamp(10px, 0.8vw, 13px);
+    letter-spacing: 0.16em; background: rgba(4, 18, 22, 0.6);
+  }
+
+  /* ============ 飞行 HUD ============ */
+  .panel {
+    position: absolute; background: var(--panel);
+    border: 1px solid rgba(139, 255, 224, 0.1);
+    backdrop-filter: blur(3px);
+    padding: 1.8vh 1.3vw;
+  }
+  .panel::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: rgba(139, 255, 224, 0.75);
+  }
+  .telemetry { left: 2.2vw; top: 2.4vh; width: 21vw; min-width: 300px; }
+  .telemetry h3 {
+    margin: 0 0 1.1vh; color: var(--gold); font-size: clamp(13px, 1vw, 17px);
+    font-weight: 500; letter-spacing: 0.2em;
+  }
+  .row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: clamp(14px, 1.25vw, 22px); line-height: 1.85; color: var(--white);
+    letter-spacing: 0.02em;
+  }
+  .row span:first-child { color: #bcd7e2; font-size: 0.82em; }
+  .row .cyan { color: var(--cyan); }
+  .bar {
+    height: 6px; margin: 0.6vh 0 1.1vh; background: rgba(255, 255, 255, 0.09);
+    border-radius: 1px; overflow: hidden;
+  }
+  .bar i { display: block; height: 100%; background: var(--gold); box-shadow: 0 0 10px rgba(255, 196, 77, 0.5); }
+  .bar.cyan i { background: var(--cyan); box-shadow: 0 0 10px rgba(139, 255, 224, 0.5); }
+  .stack { margin-top: 1.2vh; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 1.1vh; }
+  .stack .row { font-size: clamp(12px, 1.05vw, 18px); line-height: 1.55; }
+  .stack .active { color: var(--gold); }
+  .stack .todo { color: #c8dde7; }
+  .obj-panel { right: 2.2vw; top: 2.4vh; width: 22.5vw; min-width: 320px; }
+  .obj-panel .bar { margin: 0.4vh 0 0.9vh; }
+  .obj-label { font-size: clamp(11px, 0.92vw, 15px); color: #bcd7e2; letter-spacing: 0.03em; }
+  .obj-note { margin-top: 0.9vh; color: #7f99a4; font-size: clamp(10px, 0.82vw, 13px); letter-spacing: 0.03em; }
+  .info-panel { right: 2.2vw; top: calc(2.4vh + 175px); width: 22.5vw; min-width: 320px; }
+  .info-panel::before { background: rgba(255, 196, 77, 0.7); }
+  .warning {
+    position: absolute; top: 2.2vh; left: 50%; transform: translateX(-50%);
+    color: #ff5b4a; font-size: clamp(15px, 1.42vw, 26px); letter-spacing: 0.08em;
+    text-shadow: 0 0 22px rgba(255, 70, 40, 0.45);
+  }
+  .flight-hint {
+    position: absolute; bottom: 15.5vh; left: 50%; transform: translateX(-50%);
+    color: var(--cyan); font-size: clamp(12px, 1.06vw, 19px); letter-spacing: 0.05em;
+    text-shadow: 0 0 16px rgba(139, 255, 224, 0.3);
+  }
+  .controls {
+    position: absolute; bottom: 3.2vh; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 0.9vw;
+  }
+  .ctl {
+    pointer-events: auto; cursor: pointer;
+    min-width: 6.4vw; height: clamp(44px, 6vh, 74px); padding: 0 1.1vw;
+    background: linear-gradient(180deg, var(--teal-hi), var(--teal));
+    border: 1px solid rgba(139, 255, 224, 0.18); border-radius: 2px;
+    color: #fff; font-family: inherit; font-size: clamp(12px, 1.02vw, 18px);
+    letter-spacing: 0.04em; white-space: nowrap;
+  }
+  .ctl.gold {
+    background: linear-gradient(180deg, #8a5a10, #b87810);
+    border-color: rgba(255, 196, 77, 0.45);
+  }
+  .ctl:hover { filter: brightness(1.15); }
+  .menu-back {
+    position: absolute; right: 2.2vw; bottom: 14vh;
+    pointer-events: auto; cursor: pointer;
+    width: 9.5vw; min-width: 150px; height: 5.2vh; min-height: 44px;
+    background: rgba(3, 20, 24, 0.92); color: var(--cyan);
+    border: 1px solid rgba(139, 255, 224, 0.3); border-radius: 2px;
+    font-family: inherit; font-size: clamp(12px, 1.02vw, 17px); letter-spacing: 0.08em;
+  }
+  .menu-back:hover { background: rgba(8, 46, 52, 0.95); }
+  .mock-chip.flight-chip { top: auto; bottom: 2.2vh; right: 2.2vw; }
+</style>
+</head>
+<body data-mode="menu">
+<div id="app"></div>
+
+<div id="ui">
+  <!-- ================= 入口菜单 ================= -->
+  <section class="menu">
+    <div class="menu-panel">
+      <h1 class="brand">桂航星</h1>
+      <div class="brand-en">GUI HANG XING&nbsp;&nbsp;·&nbsp;&nbsp;LAUNCH SIMULATOR</div>
+      <div class="brand-sub">运载火箭发射模拟</div>
+      <div class="rule"></div>
+      <p class="tag">点火升空 · 重力转向 · 控制 Max Q · 级间分离</p>
+      <p class="tag dim">目标：穿过大气层，把载荷送入预定轨道</p>
+      <div class="menu-actions">
+        <button class="btn primary" id="btn-start">开始发射 · 第二关</button>
+        <button class="btn" id="btn-proto">原型任务 · 第一版四关卡</button>
+        <button class="btn" id="btn-help">操作说明</button>
+      </div>
+      <div class="menu-hint">Enter / 空格 开始&nbsp;&nbsp;·&nbsp;&nbsp;P 原型任务&nbsp;&nbsp;·&nbsp;&nbsp;I 操作说明</div>
+      <div class="menu-version">three.js + Vite 视觉预览 · v2.0</div>
+    </div>
+
+    <div class="objective-card">
+      <div class="card-title">第二关 · 发射入轨</div>
+      <div class="card-body">目标：70 km 高度 + 2000 m/s 水平速度<br>注意 Max Q：动压超限时把油门降到 70% 以下</div>
+    </div>
+    <div class="mock-chip">SPEC MOCKUP · three.js</div>
+  </section>
+
+  <!-- ================= 飞行 HUD ================= -->
+  <section class="flight">
+    <div class="panel telemetry">
+      <h3>遥测</h3>
+      <div class="row"><span>高度</span><b class="cyan">8.6 km</b></div>
+      <div class="row"><span>速度</span><b>576 m/s</b></div>
+      <div class="row"><span>推重比</span><b>7.90</b></div>
+      <div class="row"><span>剩余 DV</span><b>1240 m/s</b></div>
+      <div class="bar"><i style="width: 55%"></i></div>
+      <div class="row"><span>电池</span><b>96%</b></div>
+      <div class="bar cyan"><i style="width: 96%"></i></div>
+      <div class="stack">
+        <div class="row"><span>分级堆栈</span></div>
+        <div class="row"><span>助推器</span><b class="active">● 工作中</b></div>
+        <div class="row"><span>芯一级</span><b class="todo">待点火</b></div>
+        <div class="row"><span>上面级</span><b class="todo">待点火</b></div>
+      </div>
+    </div>
+
+    <div class="warning">警告：动压 52.3 kPa 超限，立即收油门！</div>
+
+    <div class="panel obj-panel">
+      <div class="row"><span>任务目标</span><b style="font-size: 0.82em; color: #8bffe0;">70 km &amp; 2000 m/s</b></div>
+      <div class="obj-label">高度目标 70 km</div>
+      <div class="bar"><i style="width: 12%"></i></div>
+      <div class="obj-label">水平速度目标 2000 m/s</div>
+      <div class="bar"><i style="width: 16%"></i></div>
+      <div class="obj-note">动压 &gt; 45 kPa 时必须把油门降到 70% 以下</div>
+    </div>
+
+    <div class="panel info-panel">
+      <div class="row"><span>动压</span><b>52.3 kPa</b></div>
+      <div class="row"><span>油门</span><b>70%</b></div>
+      <div class="row"><span>分级</span><b>1/3 · 整流罩在</b></div>
+      <div class="row"><span>SAS</span><b>锁定姿态</b></div>
+      <div class="row"><span>T+</span><b>00:12.4</b></div>
+      <div class="row"><span>俯仰</span><b>42.0°</b></div>
+    </div>
+
+    <div class="flight-hint">动压超限：把油门降到 70% 以下</div>
+
+    <button class="menu-back" id="btn-back">← 返回菜单</button>
+
+    <div class="controls">
+      <button class="ctl">◀ 左压杆</button>
+      <button class="ctl">右压杆 ▶</button>
+      <button class="ctl">－ 油门</button>
+      <button class="ctl">＋ 油门</button>
+      <button class="ctl gold">分离（空格）</button>
+      <button class="ctl">SAS:锁定姿态</button>
+    </div>
+
+    <div class="mock-chip flight-chip">SPEC MOCKUP · three.js</div>
+  </section>
+</div>
+
+<script type="module">
+import * as THREE from './vendor/three.module.js';
+
+const params = new URLSearchParams(location.search);
+const mode = params.get('mode') === 'flight' ? 'flight' : 'menu';
+document.body.dataset.mode = mode;
+
+// ---------- 渲染器 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x9dc6cf, 260, 2400);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.5, 9000);
+
+// ---------- 天空 ----------
+const skyUniforms = {
+  uTop: { value: new THREE.Color(0x0d2a5c) },
+  uMid: { value: new THREE.Color(0x2f78ba) },
+  uHorizon: { value: new THREE.Color(0xc7e8d8) },
+  uSunColor: { value: new THREE.Color(0xffd9a2) },
+  uSunDir: { value: new THREE.Vector3(-0.55, 0.22, -0.8).normalize() }
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(6200, 40, 24),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHorizon;
+      uniform vec3 uSunColor; uniform vec3 uSunDir;
+      varying vec3 vWorld;
+      void main() {
+        vec3 dir = normalize(vWorld);
+        float h = clamp(dir.y, -1.0, 1.0);
+        vec3 col = mix(uHorizon, uMid, smoothstep(-0.02, 0.30, h));
+        col = mix(col, uTop, smoothstep(0.30, 0.95, h));
+        float sun = max(dot(dir, normalize(uSunDir)), 0.0);
+        col += uSunColor * pow(sun, 720.0) * 2.2;
+        col += uSunColor * pow(sun, 16.0) * 0.18;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  })
+);
+scene.add(sky);
+
+// ---------- 灯光 ----------
+scene.add(new THREE.HemisphereLight(0x9fc9ff, 0x2a2a22, 0.55));
+scene.add(new THREE.AmbientLight(0x223344, 0.35));
+
+const sun = new THREE.DirectionalLight(0xfff0da, 2.5);
+sun.position.set(-90, 62, -120);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -42;
+sun.shadow.camera.right = 42;
+sun.shadow.camera.top = 60;
+sun.shadow.camera.bottom = -20;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 400;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+
+// ---------- 代码生成的柔光贴图（粒子/星星） ----------
+function makeGlowTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const glowTexture = makeGlowTexture();
+
+// ---------- 星空 ----------
+const STAR_COUNT = 1300;
+const starPositions = new Float32Array(STAR_COUNT * 3);
+for (let i = 0; i < STAR_COUNT; i++) {
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(1 - Math.random() * 0.97);
+  const r = 5000;
+  const x = r * Math.sin(phi) * Math.cos(theta);
+  const z = r * Math.sin(phi) * Math.sin(theta);
+  const y = r * Math.cos(phi);
+  starPositions[i * 3] = x;
+  starPositions[i * 3 + 1] = Math.abs(y) * 0.85 + 120;
+  starPositions[i * 3 + 2] = z;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+const starMat = new THREE.PointsMaterial({
+  color: 0xd8ecff, size: 22, map: glowTexture, transparent: true, opacity: 0.28,
+  blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+});
+const stars = new THREE.Points(starGeo, starMat);
+stars.frustumCulled = false;
+scene.add(stars);
+
+// ---------- 材质库 ----------
+const matWhite = new THREE.MeshStandardMaterial({ color: 0xe8e3d6, roughness: 0.55, metalness: 0.06 });
+const matRed = new THREE.MeshStandardMaterial({ color: 0x9c1f18, roughness: 0.5, metalness: 0.05 });
+const matDark = new THREE.MeshStandardMaterial({ color: 0x1c2024, roughness: 0.65, metalness: 0.55 });
+const matSteel = new THREE.MeshStandardMaterial({ color: 0x3c434b, roughness: 0.5, metalness: 0.7 });
+const matGold = new THREE.MeshStandardMaterial({ color: 0xc9962e, roughness: 0.4, metalness: 0.6 });
+const matConcrete = new THREE.MeshStandardMaterial({ color: 0x5e5d55, roughness: 0.95, metalness: 0.02 });
+const matGround = new THREE.MeshStandardMaterial({ color: 0x161d18, roughness: 1.0, metalness: 0.0 });
+const matTarmac = new THREE.MeshStandardMaterial({ color: 0x2b2f30, roughness: 0.92, metalness: 0.03 });
+const matWarning = new THREE.MeshStandardMaterial({ color: 0xd9a517, roughness: 0.6, metalness: 0.15, emissive: 0x3a2a03, emissiveIntensity: 0.6 });
+const matLamp = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffe7b0, emissiveIntensity: 2.2 });
+const matFlameOuter = new THREE.MeshBasicMaterial({ color: 0xff6a15, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const matFlameInner = new THREE.MeshBasicMaterial({ color: 0xffe7b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+
+// ---------- 地面与发射场 ----------
+const world = new THREE.Group();
+scene.add(world);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), matGround);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+world.add(ground);
+
+const tarmac = new THREE.Mesh(new THREE.BoxGeometry(30, 0.08, 30), matTarmac);
+tarmac.position.y = 0.03;
+tarmac.receiveShadow = true;
+world.add(tarmac);
+
+const pad = new THREE.Mesh(new THREE.BoxGeometry(9, 1.5, 9), matConcrete);
+pad.position.y = 0.75;
+pad.castShadow = true;
+pad.receiveShadow = true;
+world.add(pad);
+
+// 发射台黄色警示块
+const hazardPositions = [[-3.6, 1.55, -3.6], [3.6, 1.55, -3.6], [-3.6, 1.55, 3.6], [3.6, 1.55, 3.6]];
+for (const p of hazardPositions) {
+  const block = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.7), matWarning);
+  block.position.set(p[0], p[1], p[2]);
+  block.castShadow = true;
+  world.add(block);
+}
+
+// 服务塔
+const tower = new THREE.Group();
+tower.position.set(-6.4, 0, 0);
+world.add(tower);
+const COL = 18;
+for (const x of [-1.0, 1.0]) {
+  for (const z of [-1.0, 1.0]) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.26, COL, 0.26), matSteel);
+    col.position.set(x, COL / 2, z);
+    col.castShadow = true;
+    tower.add(col);
+  }
+}
+for (let i = 1; i <= 4; i++) {
+  const y = i * (COL / 5);
+  for (const z of [-1.0, 1.0]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.16), matSteel);
+    beam.position.set(0, y, z);
+    tower.add(beam);
+  }
+  for (const x of [-1.0, 1.0]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 2.2), matSteel);
+    beam.position.set(x, y, 0);
+    tower.add(beam);
+  }
+}
+const arm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 7.2), matWarning);
+arm.position.set(0, 13.2, 3.4);
+arm.castShadow = true;
+tower.add(arm);
+const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12),
+  new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff2a1a, emissiveIntensity: 2.4 }));
+beacon.position.set(0, COL + 0.3, 0);
+tower.add(beacon);
+
+// 燃料储罐
+function makeTank(x, z, r, h) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), matWhite);
+  body.position.y = h / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, 0.22, 24), matRed);
+  band.position.y = h * 0.72;
+  g.add(band);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), matWhite);
+  cap.scale.y = 0.55;
+  cap.position.y = h;
+  cap.castShadow = true;
+  g.add(cap);
+  g.position.set(x, 0, z);
+  return g;
+}
+world.add(makeTank(10.5, -4.5, 1.8, 5.4));
+world.add(makeTank(10.5, 1.5, 1.3, 3.8));
+
+// 探照灯
+function makeFloodlight(x, z, rotationY) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 9, 10), matSteel);
+  pole.position.y = 4.5;
+  pole.castShadow = true;
+  g.add(pole);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.35), matLamp);
+  head.position.set(0, 9.1, 0.2);
+  g.add(head);
+  const glow = new THREE.PointLight(0xffe9c0, 6, 26, 2);
+  glow.position.set(0, 9.1, 0.4);
+  g.add(glow);
+  g.position.set(x, 0, z);
+  g.rotation.y = rotationY;
+  return g;
+}
+world.add(makeFloodlight(-10, -8, Math.PI * 0.25));
+world.add(makeFloodlight(9, 8, Math.PI * 1.25));
+
+// ---------- 程序化火箭 ----------
+const rocket = new THREE.Group();
+scene.add(rocket);
+const BASE_Y = 1.7;
+
+function addMesh(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// 芯一级
+addMesh(rocket, new THREE.CylinderGeometry(1.55, 1.55, 12.6, 28), matWhite, 0, BASE_Y + 6.3, 0);
+addMesh(rocket, new THREE.CylinderGeometry(1.62, 1.78, 1.3, 28), matDark, 0, BASE_Y + 0.55, 0);
+addMesh(rocket, new THREE.CylinderGeometry(1.58, 1.58, 0.42, 28), matRed, 0, BASE_Y + 11.7, 0);
+addMesh(rocket, new THREE.CylinderGeometry(1.57, 1.57, 0.18, 28), matSteel, 0, BASE_Y + 12.55, 0);
+// 尾翼
+for (let i = 0; i < 4; i++) {
+  const a = (i * Math.PI) / 2;
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.5, 1.6), matRed);
+  fin.position.set(Math.cos(a) * 1.75, BASE_Y + 1.7, Math.sin(a) * 1.75);
+  fin.rotation.y = -a;
+  fin.castShadow = true;
+  rocket.add(fin);
+}
+// 主发动机喷管
+addMesh(rocket, new THREE.ConeGeometry(1.05, 1.5, 22), matDark, 0, BASE_Y - 0.35, 0, Math.PI);
+
+// 助推器
+for (const side of [-1, 1]) {
+  const bx = side * 2.55;
+  addMesh(rocket, new THREE.CylinderGeometry(0.86, 0.86, 9.2, 22), matWhite, bx, BASE_Y + 4.6, 0);
+  addMesh(rocket, new THREE.ConeGeometry(0.86, 1.9, 22), matWhite, bx, BASE_Y + 10.15, 0);
+  addMesh(rocket, new THREE.CylinderGeometry(0.88, 0.88, 0.3, 22), matRed, bx, BASE_Y + 7.6, 0);
+  addMesh(rocket, new THREE.ConeGeometry(0.52, 0.8, 18), matDark, bx, BASE_Y + 0.15, 0, Math.PI);
+  // 连接桁架
+  addMesh(rocket, new THREE.BoxGeometry(0.9, 0.18, 0.18), matSteel, side * 1.75, BASE_Y + 8.2, 0);
+  addMesh(rocket, new THREE.BoxGeometry(0.9, 0.18, 0.18), matSteel, side * 1.75, BASE_Y + 1.2, 0);
+}
+
+// 上面级
+addMesh(rocket, new THREE.CylinderGeometry(1.22, 1.22, 3.9, 24), matWhite, 0, BASE_Y + 14.55, 0);
+addMesh(rocket, new THREE.CylinderGeometry(1.28, 1.28, 0.16, 24), matSteel, 0, BASE_Y + 12.72, 0);
+addMesh(rocket, new THREE.CylinderGeometry(1.24, 1.24, 0.22, 24), matRed, 0, BASE_Y + 15.15, 0);
+// RCS
+for (let i = 0; i < 4; i++) {
+  const a = (i * Math.PI) / 2 + Math.PI / 4;
+  addMesh(rocket, new THREE.BoxGeometry(0.16, 0.16, 0.26), matSteel,
+    Math.cos(a) * 1.26, BASE_Y + 15.3, Math.sin(a) * 1.26, 0, -a, 0);
+}
+// 整流罩
+addMesh(rocket, new THREE.ConeGeometry(1.4, 4.3, 24), matWhite, 0, BASE_Y + 16.5 + 2.15, 0);
+addMesh(rocket, new THREE.CylinderGeometry(1.36, 1.36, 0.12, 24), matSteel, 0, BASE_Y + 16.52, 0);
+addMesh(rocket, new THREE.ConeGeometry(0.3, 0.85, 18), matRed, 0, BASE_Y + 21.25, 0);
+
+// 发射台固定夹具
+for (let i = 0; i < 4; i++) {
+  const a = (i * Math.PI) / 2 + Math.PI / 4;
+  addMesh(rocket, new THREE.BoxGeometry(0.3, 0.24, 0.5), matWarning,
+    Math.cos(a) * 2.3, BASE_Y - 1.35, Math.sin(a) * 2.3, 0, -a, 0);
+}
+
+// ---------- 尾焰（只在高空飞行模式显示） ----------
+const flameGroup = new THREE.Group();
+flameGroup.visible = false;
+rocket.add(flameGroup);
+
+const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(1.15, 6.4, 22), matFlameOuter);
+flameOuter.position.y = BASE_Y - 3.8;
+flameOuter.rotation.x = Math.PI;
+flameGroup.add(flameOuter);
+const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.58, 4.2, 18), matFlameInner);
+flameInner.position.y = BASE_Y - 2.7;
+flameInner.rotation.x = Math.PI;
+flameGroup.add(flameInner);
+for (const side of [-1, 1]) {
+  const bf = new THREE.Mesh(new THREE.ConeGeometry(0.6, 3.4, 16), matFlameOuter);
+  bf.position.set(side * 2.55, BASE_Y - 1.1, 0);
+  bf.rotation.x = Math.PI;
+  flameGroup.add(bf);
+}
+// 柔和光晕：模拟 bloom，避免额外的后处理开销
+const glowSpriteMat = new THREE.SpriteMaterial({
+  map: glowTexture, color: 0xff9440, transparent: true, opacity: 0.42,
+  blending: THREE.AdditiveBlending, depthWrite: false
+});
+const flameGlow = new THREE.Sprite(glowSpriteMat);
+flameGlow.position.set(0, BASE_Y - 1.6, 0);
+flameGlow.scale.set(10, 10, 1);
+flameGroup.add(flameGlow);
+const flameLight = new THREE.PointLight(0xff8a30, 0, 60, 2);
+flameLight.position.set(0, BASE_Y - 2.5, 0);
+flameGroup.add(flameLight);
+
+// ---------- 相机与动画 ----------
+let cameraBase = new THREE.Vector3(-23, 10.5, -37);
+const cameraLook = new THREE.Vector3(2.5, 7.2, 0);
+
+if (mode === 'flight') {
+  rocket.position.set(0, 40, 0);
+  rocket.rotation.z = -0.55;
+  flameGroup.visible = true;
+  flameLight.intensity = 42;
+  starMat.opacity = 0.9;
+  world.visible = false;               // 高空：隐藏发射场与地面
+  scene.fog = null;
+  // 高空天空：更深的蓝色，避免地面地平线那种青绿色雾气感
+  skyUniforms.uTop.value.setHex(0x081a3e);
+  skyUniforms.uMid.value.setHex(0x24589e);
+  skyUniforms.uHorizon.value.setHex(0x7fb6cf);
+  skyUniforms.uSunColor.value.setHex(0xffe0b0);
+  cameraBase.set(-34, 38, -66);
+} else {
+  starMat.opacity = 0.26;
+}
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', onResize);
+
+const clock = new THREE.Clock();
+let elapsed = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+
+  if (mode === 'menu') {
+    camera.position.set(
+      cameraBase.x + Math.sin(elapsed * 0.11) * 1.5,
+      cameraBase.y + Math.sin(elapsed * 0.085) * 0.35,
+      cameraBase.z
+    );
+    camera.lookAt(cameraLook);
+    starMat.opacity = 0.26 + Math.sin(elapsed * 0.5) * 0.03;
+    beacon.material.emissiveIntensity = 2.0 + Math.sin(elapsed * 2.6) * 1.2;
+  } else {
+    const rx = Math.sin(elapsed * 0.1) * 0.6;
+    camera.position.set(
+      rocket.position.x - 21 + rx,
+      rocket.position.y + 6.5 + Math.sin(elapsed * 0.08) * 0.4,
+      rocket.position.z - 41
+    );
+    camera.lookAt(rocket.position.x - 0.5, rocket.position.y + 1.2, rocket.position.z);
+
+    const flick = 0.92 + Math.sin(elapsed * 36) * 0.1 + Math.sin(elapsed * 17.3) * 0.06;
+    flameOuter.scale.set(0.95 + Math.sin(elapsed * 23) * 0.06, flick, 0.95);
+    flameInner.scale.set(0.9 + Math.sin(elapsed * 31) * 0.06, 0.9 + Math.sin(elapsed * 41) * 0.08, 0.9);
+    flameGlow.scale.setScalar(9 + Math.sin(elapsed * 26) * 1.2);
+    glowSpriteMat.opacity = 0.38 + Math.sin(elapsed * 19) * 0.08;
+    flameLight.intensity = 38 + Math.sin(elapsed * 40) * 8 + Math.sin(elapsed * 13) * 4;
+    starMat.opacity = 0.9 + Math.sin(elapsed * 0.6) * 0.04;
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// ---------- mockup 内的极简交互 ----------
+document.getElementById('btn-start').addEventListener('click', () => {
+  location.search = '?mode=flight';
+});
+document.getElementById('btn-back').addEventListener('click', () => {
+  location.search = '?mode=menu';
+});
+</script>
+</body>
+</html>

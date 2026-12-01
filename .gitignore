@@ -1,0 +1,20 @@
+# Local tooling / IDE
+.playwright-cli/
+.idea/
+.vs/
+.vscode/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Unity caches (inner GuiHangXing/.gitignore also covers these)
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
