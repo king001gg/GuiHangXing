@@ -66,16 +66,13 @@ public static class GuiHangXingUIBuilder
     }
 
     private static Sprite uiSprite;
-    private static TMP_FontAsset displayFont;
-    private static TMP_FontAsset monoFont;
-
-    private static readonly Color HudCyan = new Color(0.561f, 0.914f, 0.871f);
-    private static readonly Color HudGold = new Color(0.941f, 0.722f, 0.376f);
-    private static readonly Color HudRed = new Color(1f, 0.36f, 0.28f);
-    private static readonly Color PanelDark = new Color(0.016f, 0.024f, 0.039f, 0.72f);
-    private static readonly Color PanelDarker = new Color(0.010f, 0.020f, 0.033f, 0.96f);
-    private static readonly Color ButtonTeal = new Color(0.024f, 0.055f, 0.078f, 0.35f);
-    private static readonly Color ButtonGold = new Color(0.024f, 0.055f, 0.078f, 0.35f);
+    private static readonly Color HudCyan = GuiHangXingUiTheme.Ink;
+    private static readonly Color HudGold = GuiHangXingUiTheme.Gold;
+    private static readonly Color HudRed = GuiHangXingUiTheme.Red;
+    private static readonly Color PanelDark = new Color(0.051f, 0.071f, 0.086f, 0.92f);
+    private static readonly Color PanelDarker = new Color(0.051f, 0.071f, 0.086f, 0.97f);
+    private static readonly Color ButtonTeal = new Color(0.12f, 0.14f, 0.15f, 0.72f);
+    private static readonly Color ButtonGold = GuiHangXingUiTheme.Gold;
 
     public static Result Build(
         TMP_FontAsset font,
@@ -106,12 +103,14 @@ public static class GuiHangXingUIBuilder
 
         BuildTelemetry(canvasObject.transform, font, hud, result);
         BuildObjectivesAndFlightControls(canvasObject.transform, font, result);
+        // 遥测仅在飞行阶段显示，避免从半透明的组装与复盘界面背后透出。
+        canvasObject.transform.Find("Telemetry Panel").SetParent(result.flightUi.transform, false);
+        canvasObject.transform.Find("Mission Title").SetParent(result.flightUi.transform, false);
         BuildStartScreen(canvasObject.transform, font, result);
         BuildCountdown(canvasObject.transform, font, result);
         BuildResultScreen(canvasObject.transform, font, result);
 
-        // 统一从磁盘重新加载并应用到所有 TMP 文本，避免编辑器里 TMP 刚创建时
-        // 用默认字体初始化、导致中文字体引用没有写入场景。
+        // 只为缺失引用补上中文字体；显式设置的标题、数字和键位字体必须保留。
         TMP_FontAsset finalFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(GuiHangXingFontBuilder.FontAssetPath);
         if (finalFont == null) finalFont = font;
         if (finalFont == null)
@@ -126,6 +125,7 @@ public static class GuiHangXingUIBuilder
 
         // 文字全部创建完成后，把字符预生成到字体图集里；运行时动态字体仍可补充。
         PrewarmFont(finalFont);
+        GuiHangXingUiTypography.PrewarmAndSave(canvasObject.transform);
 
         SerializedObject hudData = new SerializedObject(hud);
         hudData.FindProperty("rocket").objectReferenceValue = rocket;
@@ -222,7 +222,7 @@ public static class GuiHangXingUIBuilder
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(32f, -30f), new Vector2(650f, 380f), PanelDark, false);
 
-        CreateAccent(panel.transform, new Color(0.2f, 1f, 0.85f, 0.9f), 0.5f);
+        CreateAccent(panel.transform, GuiHangXingUiTheme.WithAlpha(HudGold, 0.7f), 0.5f);
 
         result.stateText = CreateText(
             panel.transform, "State Text", "状态: 组装待发", font, 24f, HudGold,
@@ -244,7 +244,7 @@ public static class GuiHangXingUIBuilder
 
         result.verticalVelocityText = CreateText(
             panel.transform, "Vertical Velocity Text", "垂直速度: 0 m/s", font, 30f,
-            new Color(0.72f, 0.9f, 1f), TextAlignmentOptions.TopLeft,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(26f, -132f), new Vector2(590f, 38f), false);
 
@@ -255,13 +255,13 @@ public static class GuiHangXingUIBuilder
             new Vector2(26f, -170f), new Vector2(590f, 40f), false);
 
         result.pitchText = CreateText(
-            panel.transform, "Pitch Text", "俯仰: +0.0°  安全 ±30°", font, 25f, new Color(0.72f, 0.9f, 1f),
+            panel.transform, "Pitch Text", "俯仰: +0.0°  安全 ±30°", font, 25f, GuiHangXingUiTheme.InkDim,
             TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(26f, -206f), new Vector2(590f, 40f), false);
 
         result.fuelText = CreateText(
-            panel.transform, "Fuel Text", "燃料: 100%", font, 30f, new Color(0.72f, 0.9f, 1f),
+            panel.transform, "Fuel Text", "燃料: 100%", font, 30f, GuiHangXingUiTheme.InkDim,
             TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(26f, -242f), new Vector2(590f, 40f), false);
@@ -273,10 +273,19 @@ public static class GuiHangXingUIBuilder
             new Vector2(26f, -286f), new Vector2(590f, 48f), false);
 
         GameObject title = CreateText(
-            canvas, "Mission Title", "桂航星 · 发射任务", font, 32f, new Color(0.86f, 0.93f, 1f),
+            canvas, "Mission Title", "桂航星 · 发射任务", font, 32f, GuiHangXingUiTheme.Ink,
             TextAlignmentOptions.Top,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -28f), new Vector2(900f, 56f), false).gameObject;
+        GuiHangXingUiTypography.Apply(title.GetComponent<TMP_Text>(), GuiHangXingUiTextRole.Heading);
+        GuiHangXingUiTypography.Apply(result.stateText, GuiHangXingUiTextRole.Heading);
+        GuiHangXingUiTypography.Apply(result.altitudeText, GuiHangXingUiTextRole.Numeric);
+        GuiHangXingUiTypography.Apply(result.velocityText, GuiHangXingUiTextRole.Numeric);
+        GuiHangXingUiTypography.Apply(result.verticalVelocityText, GuiHangXingUiTextRole.Numeric);
+        GuiHangXingUiTypography.Apply(result.twrText, GuiHangXingUiTextRole.Numeric);
+        GuiHangXingUiTypography.Apply(result.pitchText, GuiHangXingUiTextRole.Numeric);
+        GuiHangXingUiTypography.Apply(result.fuelText, GuiHangXingUiTextRole.Numeric);
+        GuiHangXingUiTypography.Apply(result.countdownText, GuiHangXingUiTextRole.Numeric);
         title.transform.SetAsFirstSibling();
     }
 
@@ -302,18 +311,18 @@ public static class GuiHangXingUIBuilder
             objectivePanel.transform, "Objective Header", "任务目标", font, 26f, HudGold,
             TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(24f, -14f), new Vector2(510f, 34f), false);
+            new Vector2(24f, -14f), new Vector2(510f, 34f), false, GuiHangXingUiTextRole.Heading);
 
         result.altitudeObjectiveText = CreateText(
             objectivePanel.transform, "Altitude Objective", "高度目标  100 km", font, 22f,
-            new Color(0.82f, 0.92f, 1f), TextAlignmentOptions.TopLeft,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(24f, -54f), new Vector2(510f, 28f), false);
 
         result.altitudeFill = CreateProgressBar(
             objectivePanel.transform, "Altitude Progress",
             new Vector2(24f, -84f), new Vector2(512f, 16f),
-            new Color(0.16f, 0.35f, 0.47f, 0.9f), HudCyan);
+            new Color(0.18f, 0.20f, 0.21f, 0.9f), HudCyan);
 
         // 速度目标单独成组，探空 / 卡门线关卡只有高度目标时可以整组隐藏。
         GameObject velocityGroup = new GameObject("Velocity Objective", typeof(RectTransform));
@@ -328,18 +337,18 @@ public static class GuiHangXingUIBuilder
 
         result.velocityObjectiveText = CreateText(
             velocityGroup.transform, "Velocity Objective Label", "水平速度目标  7000 m/s", font, 22f,
-            new Color(0.82f, 0.92f, 1f), TextAlignmentOptions.TopLeft,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(24f, -112f), new Vector2(510f, 28f), false);
 
         result.velocityFill = CreateProgressBar(
             velocityGroup.transform, "Velocity Progress",
             new Vector2(24f, -142f), new Vector2(512f, 16f),
-            new Color(0.16f, 0.35f, 0.47f, 0.9f), HudGold);
+            new Color(0.18f, 0.20f, 0.21f, 0.9f), HudGold);
 
         CreateText(
             objectivePanel.transform, "Corridor Note", "安全走廊随高度放宽 · 重力转弯辅助默认开启", font, 17f,
-            new Color(0.72f, 0.8f, 0.85f), TextAlignmentOptions.TopLeft,
+            GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(24f, -184f), new Vector2(510f, 26f), false);
 
@@ -374,7 +383,7 @@ public static class GuiHangXingUIBuilder
         GameObject separation = CreateButton(
             flightUi.transform, "Separation Prompt", "一级分离  [空格]", font, 29f,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 48f), new Vector2(420f, 86f), ButtonGold).gameObject;
+            new Vector2(0f, 48f), new Vector2(420f, 86f), ButtonGold, true).gameObject;
         result.separationPrompt = separation;
         result.separationButton = separation.GetComponent<Button>();
         separation.SetActive(false);
@@ -384,168 +393,141 @@ public static class GuiHangXingUIBuilder
             flightUi.transform, "Assist Button", "重力转弯: 自动", font, 21f,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(-340f, 55f), new Vector2(260f, 62f),
-            new Color(0.04f, 0.25f, 0.28f, 0.92f));
+            ButtonTeal);
         result.assistButtonLabel = result.assistButton.GetComponentInChildren<TextMeshProUGUI>();
     }
 
     private static void BuildStartScreen(Transform canvas, TMP_FontAsset font, Result result)
     {
-        TMP_FontAsset display = displayFont != null ? displayFont : font;
-        TMP_FontAsset mono = monoFont != null ? monoFont : font;
-
         GameObject startPanel = CreatePanel(
             canvas, "Start Panel",
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-            Vector2.zero, Vector2.zero, new Color(0.006f, 0.010f, 0.016f, 0.52f), true);
+            Vector2.zero, Vector2.zero, new Color(0.035f, 0.045f, 0.055f, 0.32f), true);
         RectTransform full = startPanel.GetComponent<RectTransform>();
         full.offsetMin = Vector2.zero;
         full.offsetMax = Vector2.zero;
         result.startPanel = startPanel;
 
-        // 左侧电影感压暗
         Sprite scrim = GuiHangXingProceduralTextures.GetOrCreateScrimSprite(
-            "UiProtoLeftScrim",
-            new Color(0.010f, 0.016f, 0.026f, 0.97f), 0.52f, 1.3f);
+            "UiProtoCinematicScrim",
+            new Color(0.035f, 0.045f, 0.055f, 0.985f), 0.43f, 1.45f);
         CreateFullscreenImage(startPanel.transform, "Left Scrim", scrim);
-
-        // 电影黑边
         CreatePanel(startPanel.transform, "Letterbox Top",
             new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-            Vector2.zero, new Vector2(0f, 36f), new Color(0.004f, 0.006f, 0.010f, 1f), false);
+            Vector2.zero, new Vector2(0f, 36f), GuiHangXingUiTheme.Bg, false);
         CreatePanel(startPanel.transform, "Letterbox Bottom",
             new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-            Vector2.zero, new Vector2(0f, 36f), new Color(0.004f, 0.006f, 0.010f, 1f), false);
+            Vector2.zero, new Vector2(0f, 36f), GuiHangXingUiTheme.Bg, false);
 
-        // 左上角信息
         TMP_Text eyebrow = CreateText(
-            startPanel.transform, "Production Eyebrow", "桂航星 · 任务控制",
-            display, 13f, HudCyan, TextAlignmentOptions.TopLeft,
+            startPanel.transform, "Production Eyebrow", "桂航星  /  飞行计划",
+            font, 17f, HudGold, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(115f, -132f), new Vector2(760f, 24f), false);
-        eyebrow.characterSpacing = 12f;
+            new Vector2(104f, -102f), new Vector2(650f, 30f), false, GuiHangXingUiTextRole.Heading);
+        eyebrow.characterSpacing = 2f;
 
         TMP_Text bigTitle = CreateText(
-            startPanel.transform, "Game Title", "桂航星", font, 118f, new Color(0.957f, 0.925f, 0.867f),
+            startPanel.transform, "Game Title", "桂航星", font, 112f, GuiHangXingUiTheme.Ink,
             TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(106f, -176f), new Vector2(760f, 160f), false);
-        bigTitle.characterSpacing = 16f;
+            new Vector2(96f, -156f), new Vector2(670f, 160f), false, GuiHangXingUiTextRole.Heading);
+        bigTitle.characterSpacing = 4f;
 
         CreatePanel(startPanel.transform, "Title Rule",
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(115f, -366f), new Vector2(470f, 2f), HudGold, false);
-
+            new Vector2(104f, -330f), new Vector2(330f, 1f), GuiHangXingUiTheme.WithAlpha(HudGold, 0.65f), false);
         CreateText(
             startPanel.transform, "Game Subtitle", "运载火箭发射模拟 · 任务组装",
-            font, 28f, new Color(0.72f, 0.82f, 0.90f), TextAlignmentOptions.TopLeft,
+            font, 27f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(115f, -392f), new Vector2(760f, 40f), false);
-
-        TMP_Text tagline = CreateText(
-            startPanel.transform, "Assembly Tagline", "任务组装 · 四关卡 · 一次发射",
-            display, 12f, new Color(0.42f, 0.52f, 0.60f), TextAlignmentOptions.TopLeft,
+            new Vector2(104f, -355f), new Vector2(670f, 46f), false);
+        CreateText(
+            startPanel.transform, "Assembly Tagline", "从探空到入轨，规划你的下一次发射。",
+            font, 18f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(115f, -448f), new Vector2(760f, 24f), false);
-        tagline.characterSpacing = 10f;
+            new Vector2(104f, -410f), new Vector2(670f, 35f), false);
 
-        TMP_Text topRight = CreateText(
-            startPanel.transform, "Top Right Annotation", "发射场 02\n2026 / 黄昏",
-            display, 12f, new Color(0.42f, 0.52f, 0.60f), TextAlignmentOptions.TopRight,
-            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-115f, -110f), new Vector2(420f, 52f), false);
-        topRight.characterSpacing = 8f;
-
-        // 01 选择任务
-        TMP_Text missionSection = CreateText(
+        CreateText(
             startPanel.transform, "Mission Section", "01  选择任务",
-            display, 12f, HudGold, TextAlignmentOptions.TopLeft,
+            font, 17f, HudGold, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(115f, -520f), new Vector2(700f, 24f), false);
-        missionSection.characterSpacing = 10f;
-
+            new Vector2(104f, -486f), new Vector2(650f, 30f), false, GuiHangXingUiTextRole.Heading);
         for (int i = 0; i < MissionCatalog.Count; i++)
         {
             Button missionButton = CreateButton(
-                startPanel.transform, "Mission Button " + (i + 1), "任务 " + (i + 1), font, 20f,
+                startPanel.transform, "Mission Button " + (i + 1), "任务 " + (i + 1), font, 23f,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(115f, -552f - i * 76f), new Vector2(700f, 68f), ButtonTeal);
+                new Vector2(104f, -528f - i * 80f), new Vector2(650f, 68f), ButtonTeal);
             result.missionButtons[i] = missionButton;
-
-            TextMeshProUGUI label = missionButton.GetComponentInChildren<TextMeshProUGUI>();
-            result.missionButtonLabels[i] = label;
-            if (label != null)
-            {
-                label.alignment = TextAlignmentOptions.Left;
-                label.rectTransform.offsetMin = new Vector2(26f, 0f);
-                label.rectTransform.offsetMax = new Vector2(-26f, 0f);
-                label.characterSpacing = 4f;
-            }
+            result.missionButtonLabels[i] = missionButton.GetComponentInChildren<TextMeshProUGUI>();
+            AlignButtonLabel(result.missionButtonLabels[i]);
         }
-
         result.missionObjectiveText = CreateText(
-            startPanel.transform, "Mission Objective", "任务目标", font, 17f,
-            new Color(0.66f, 0.76f, 0.84f), TextAlignmentOptions.TopLeft,
+            startPanel.transform, "Mission Objective", "任务目标", font, 19f,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(115f, -864f), new Vector2(700f, 90f), true);
+            new Vector2(104f, -864f), new Vector2(670f, 96f), true);
+        result.missionObjectiveText.lineSpacing = 12f;
 
-        // 02 配置火箭
-        TMP_Text assemblySection = CreateText(
-            startPanel.transform, "Assembly Section", "02  配置火箭",
-            display, 12f, HudGold, TextAlignmentOptions.TopLeft,
+        // 右侧使用稳定的深色信息区，保留中间火箭视野。
+        GameObject assemblyPanel = CreatePanel(
+            startPanel.transform, "Assembly Panel",
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-104f, -292f), new Vector2(620f, 674f), PanelDarker, false);
+        CreatePanel(assemblyPanel.transform, "Assembly Top Rule",
+            new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+            Vector2.zero, new Vector2(0f, 1f), GuiHangXingUiTheme.WithAlpha(HudGold, 0.55f), false);
+        CreateText(
+            assemblyPanel.transform, "Assembly Section", "02  配置火箭",
+            font, 21f, GuiHangXingUiTheme.Ink, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(1120f, -520f), new Vector2(700f, 24f), false);
-        assemblySection.characterSpacing = 10f;
-
+            new Vector2(30f, -26f), new Vector2(550f, 36f), false, GuiHangXingUiTextRole.Heading);
         result.boosterButton = CreateButton(
-            startPanel.transform, "Booster Button", "助推器: 2 个", font, 19f,
+            assemblyPanel.transform, "Booster Button", "助推器: 2 个", font, 22f,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(1120f, -552f), new Vector2(660f, 60f), ButtonTeal);
+            new Vector2(30f, -88f), new Vector2(560f, 64f), ButtonTeal);
         result.boosterButtonLabel = result.boosterButton.GetComponentInChildren<TextMeshProUGUI>();
         AlignButtonLabel(result.boosterButtonLabel);
-
         result.fuelButton = CreateButton(
-            startPanel.transform, "Fuel Button", "燃料装载: 100%", font, 19f,
+            assemblyPanel.transform, "Fuel Button", "燃料装载: 100%", font, 22f,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(1120f, -628f), new Vector2(660f, 60f), ButtonTeal);
+            new Vector2(30f, -168f), new Vector2(560f, 64f), ButtonTeal);
         result.fuelButtonLabel = result.fuelButton.GetComponentInChildren<TextMeshProUGUI>();
         AlignButtonLabel(result.fuelButtonLabel);
-
         result.upperStageButton = CreateButton(
-            startPanel.transform, "Upper Stage Button", "上面级: 标准上面级", font, 19f,
+            assemblyPanel.transform, "Upper Stage Button", "上面级: 标准上面级", font, 22f,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(1120f, -704f), new Vector2(660f, 60f), ButtonTeal);
+            new Vector2(30f, -248f), new Vector2(560f, 64f), ButtonTeal);
         result.upperStageButtonLabel = result.upperStageButton.GetComponentInChildren<TextMeshProUGUI>();
         AlignButtonLabel(result.upperStageButtonLabel);
-
         result.assemblyStatsText = CreateText(
-            startPanel.transform, "Assembly Stats", "", font, 18f,
-            new Color(0.62f, 0.74f, 0.82f), TextAlignmentOptions.TopLeft,
+            assemblyPanel.transform, "Assembly Stats", "", font, 19f,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(1120f, -770f), new Vector2(660f, 80f), true);
-
+            new Vector2(30f, -340f), new Vector2(560f, 98f), true);
+        result.assemblyStatsText.lineSpacing = 14f;
         result.assemblyWarningText = CreateText(
-            startPanel.transform, "Assembly Warning", "", font, 16f,
-            new Color(0.5f, 0.85f, 0.75f), TextAlignmentOptions.TopLeft,
+            assemblyPanel.transform, "Assembly Warning", "", font, 18f,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(1120f, -880f), new Vector2(660f, 30f), false);
-
+            new Vector2(30f, -454f), new Vector2(560f, 56f), true);
         result.launchButton = CreateButton(
-            startPanel.transform, "Launch Button", "开始倒计时", font, 26f,
-            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(-115f, 60f), new Vector2(460f, 82f), ButtonGold);
-
-        TMP_Text launchKey = CreateText(
-            result.launchButton.transform, "Launch Key Hint", "ENTER",
-            mono, 11f, new Color(0.58f, 0.70f, 0.76f), TextAlignmentOptions.Right,
-            new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-            new Vector2(-22f, 0f), new Vector2(90f, 24f), false);
-        launchKey.characterSpacing = 8f;
-
-        TMP_Text bottomHint = CreateText(
-            startPanel.transform, "Control Hint", "A/D 压杆 · SPACE 分离 · ESC 返回菜单",
-            font, 14f, new Color(0.48f, 0.60f, 0.68f), TextAlignmentOptions.BottomLeft,
+            assemblyPanel.transform, "Launch Button", "开始倒计时", font, 28f,
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(115f, 102f), new Vector2(900f, 24f), false);
+            new Vector2(30f, 30f), new Vector2(560f, 82f), ButtonGold, true);
+        TextMeshProUGUI launchLabel = result.launchButton.GetComponentInChildren<TextMeshProUGUI>();
+        AlignButtonLabel(launchLabel);
+        launchLabel.rectTransform.offsetMax = new Vector2(-155f, 0f);
+        CreateText(
+            result.launchButton.transform, "Launch Key Hint", "ENTER  →",
+            font, 16f, GuiHangXingUiTheme.Bg, TextAlignmentOptions.Right,
+            new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-22f, 0f), new Vector2(125f, 28f), false, GuiHangXingUiTextRole.Keycap);
+        CreateText(
+            startPanel.transform, "Control Hint", "A/D 压杆 · SPACE 分离 · ESC 返回菜单",
+            font, 16f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.BottomLeft,
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(104f, 60f), new Vector2(870f, 28f), false);
     }
 
     private static void AlignButtonLabel(TMP_Text label)
@@ -554,7 +536,7 @@ public static class GuiHangXingUIBuilder
         label.alignment = TextAlignmentOptions.Left;
         label.rectTransform.offsetMin = new Vector2(26f, 0f);
         label.rectTransform.offsetMax = new Vector2(-26f, 0f);
-        label.characterSpacing = 4f;
+        label.characterSpacing = 0f;
     }
 
     private static void CreateFullscreenImage(Transform parent, string name, Sprite sprite)
@@ -580,6 +562,7 @@ public static class GuiHangXingUIBuilder
             TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, 120f), new Vector2(900f, 190f), false);
+        GuiHangXingUiTypography.Apply(result.countdownBigText, GuiHangXingUiTextRole.Numeric);
         result.countdownBigText.gameObject.SetActive(false);
     }
 
@@ -588,7 +571,7 @@ public static class GuiHangXingUIBuilder
         GameObject resultPanel = CreatePanel(
             canvas, "Result Panel",
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-            Vector2.zero, Vector2.zero, new Color(0.004f, 0.012f, 0.022f, 0.86f), true);
+            Vector2.zero, Vector2.zero, new Color(0.035f, 0.045f, 0.055f, 0.92f), true);
         RectTransform full = resultPanel.GetComponent<RectTransform>();
         full.offsetMin = Vector2.zero;
         full.offsetMax = Vector2.zero;
@@ -598,74 +581,72 @@ public static class GuiHangXingUIBuilder
         GameObject card = CreatePanel(
             resultPanel.transform, "Result Card",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(1100f, 820f), PanelDarker, false);
-        CreateAccent(card.transform, HudGold, 0.04f);
-
-        result.resultTitle = CreateText(
-            card.transform, "Result Title", "任务结束", font, 60f, HudGold,
-            TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -32f), new Vector2(1000f, 90f), false);
-
-        result.resultStars = CreateText(
-            card.transform, "Result Stars", "☆☆☆", font, 44f, HudGold,
-            TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -125f), new Vector2(500f, 60f), false);
-
-        result.resultReason = CreateText(
-            card.transform, "Result Reason", "任务未完成。", font, 24f,
-            new Color(0.9f, 0.94f, 0.98f), TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -188f), new Vector2(1000f, 56f), true);
-
-        result.resultStats = CreateText(
-            card.transform, "Result Stats", "", font, 21f,
-            new Color(0.76f, 0.9f, 0.95f), TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -256f), new Vector2(1000f, 64f), true);
-
+            Vector2.zero, new Vector2(1712f, 860f), Color.clear, false);
         CreateText(
-            card.transform, "Telemetry Title", "飞行遥测复盘", font, 21f, HudGold,
+            card.transform, "Debrief Eyebrow", "飞行档案  /  任务复盘", font, 18f, HudGold,
             TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(58f, -340f), new Vector2(320f, 28f), false);
-        CreateText(
-            card.transform, "Telemetry Legend", "高度", font, 17f, new Color(0.35f, 1f, 0.86f),
-            TextAlignmentOptions.TopRight,
+            new Vector2(0f, -12f), new Vector2(620f, 32f), false, GuiHangXingUiTextRole.Heading);
+        result.resultTitle = CreateText(
+            card.transform, "Result Title", "任务结束", font, 59f, GuiHangXingUiTheme.Ink,
+            TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(810f, -340f), new Vector2(100f, 24f), false);
-        CreateText(
-            card.transform, "Telemetry Legend Speed", "水平速度", font, 17f, new Color(1f, 0.75f, 0.27f),
-            TextAlignmentOptions.TopRight,
+            new Vector2(-4f, -82f), new Vector2(650f, 170f), true, GuiHangXingUiTextRole.Heading);
+        result.resultStars = CreateText(
+            card.transform, "Result Stars", "☆☆☆", font, 39f, HudGold,
+            TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(910f, -340f), new Vector2(130f, 24f), false);
+            new Vector2(0f, -268f), new Vector2(520f, 60f), false);
+        result.resultReason = CreateText(
+            card.transform, "Result Reason", "任务未完成。", font, 24f,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(0f, -352f), new Vector2(575f, 130f), true);
+        result.resultReason.lineSpacing = 10f;
+        result.resultStats = CreateText(
+            card.transform, "Result Stats", "", font, 23f,
+            GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(0f, -506f), new Vector2(610f, 145f), true);
+        result.resultStats.lineSpacing = 12f;
 
+        CreateText(
+            card.transform, "Telemetry Title", "飞行遥测", font, 21f, GuiHangXingUiTheme.Ink,
+            TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(710f, -116f), new Vector2(320f, 36f), false, GuiHangXingUiTextRole.Heading);
+        CreateText(
+            card.transform, "Telemetry Legend", "— 高度", font, 17f, GuiHangXingUiTheme.Ice,
+            TextAlignmentOptions.TopRight,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(1390f, -121f), new Vector2(120f, 28f), false);
+        CreateText(
+            card.transform, "Telemetry Legend Speed", "— 水平速度", font, 17f, HudGold,
+            TextAlignmentOptions.TopRight,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(1530f, -121f), new Vector2(180f, 28f), false);
         GameObject graphBackground = CreatePanel(
             card.transform, "Telemetry Graph Background",
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(55f, -372f), new Vector2(990f, 210f),
-            new Color(0.012f, 0.035f, 0.055f, 0.94f), false);
-
+            new Vector2(710f, -168f), new Vector2(1000f, 370f),
+            new Color(0.055f, 0.07f, 0.08f, 0.98f), false);
         GameObject graphObject = new GameObject("Telemetry Graph", typeof(RectTransform), typeof(TelemetryGraphic));
         graphObject.transform.SetParent(graphBackground.transform, false);
         RectTransform graphRect = graphObject.GetComponent<RectTransform>();
         graphRect.anchorMin = Vector2.zero;
         graphRect.anchorMax = Vector2.one;
-        graphRect.offsetMin = new Vector2(8f, 8f);
-        graphRect.offsetMax = new Vector2(-8f, -8f);
+        graphRect.offsetMin = new Vector2(10f, 10f);
+        graphRect.offsetMax = new Vector2(-10f, -10f);
         result.telemetryGraph = graphObject.GetComponent<TelemetryGraphic>();
-
         result.resultObjective = CreateText(
-            card.transform, "Result Objective", "任务目标", font, 20f,
-            new Color(0.6f, 0.72f, 0.78f), TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -602f), new Vector2(1000f, 30f), false);
-
+            card.transform, "Result Objective", "任务目标", font, 22f,
+            GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(710f, -576f), new Vector2(1000f, 90f), true);
         result.restartButton = CreateButton(
-            card.transform, "Restart Button", "返回组装", font, 28f,
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 52f), new Vector2(340f, 78f), ButtonTeal);
+            card.transform, "Restart Button", "返回组装", font, 26f,
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(0f, 24f), new Vector2(350f, 82f), ButtonGold, true);
     }
 
     private static GameObject CreatePanel(
@@ -730,7 +711,8 @@ public static class GuiHangXingUIBuilder
         Vector2 pivot,
         Vector2 anchoredPosition,
         Vector2 size,
-        bool allowWrapping)
+        bool allowWrapping,
+        GuiHangXingUiTextRole role = GuiHangXingUiTextRole.Body)
     {
         GameObject textObject = new GameObject(objectName, typeof(RectTransform));
         textObject.transform.SetParent(parent, false);
@@ -744,6 +726,7 @@ public static class GuiHangXingUIBuilder
 
         TextMeshProUGUI text = textObject.AddComponent<TextMeshProUGUI>();
         text.font = font;
+        GuiHangXingUiTypography.Apply(text, role);
         text.fontSize = fontSize;
         text.text = content;
         text.color = color;
@@ -768,18 +751,27 @@ public static class GuiHangXingUIBuilder
         Vector2 pivot,
         Vector2 anchoredPosition,
         Vector2 size,
-        Color baseColor)
+        Color baseColor,
+        bool primary = false)
     {
         GameObject buttonObject = CreatePanel(
             parent, objectName, anchorMin, anchorMax, pivot, anchoredPosition, size,
-            new Color(0.024f, 0.055f, 0.078f, 0.30f), true);
-
+            primary ? GuiHangXingUiTheme.Gold : baseColor, true);
         Button button = buttonObject.AddComponent<Button>();
         Image image = buttonObject.GetComponent<Image>();
         button.targetGraphic = image;
-        button.transition = Selectable.Transition.None;
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1f, 0.96f, 0.86f, 1f);
+        colors.pressedColor = new Color(0.76f, 0.74f, 0.68f, 1f);
+        colors.selectedColor = new Color(1f, 0.96f, 0.86f, 1f);
+        colors.disabledColor = new Color(0.48f, 0.48f, 0.45f, 0.55f);
+        colors.fadeDuration = 0.12f;
+        button.colors = colors;
 
-        Color borderColor = new Color(0.561f, 0.914f, 0.871f, 0.26f);
+        Color borderColor = GuiHangXingUiTheme.WithAlpha(
+            primary ? GuiHangXingUiTheme.Gold : GuiHangXingUiTheme.Ink, primary ? 0.9f : 0.22f);
         CreatePanel(buttonObject.transform, "Border Top",
             new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
             Vector2.zero, new Vector2(0f, 1f), borderColor, false);
@@ -792,13 +784,12 @@ public static class GuiHangXingUIBuilder
         CreatePanel(buttonObject.transform, "Border Right",
             new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f),
             Vector2.zero, new Vector2(1f, 0f), borderColor, false);
-
         CreateText(
-            buttonObject.transform, "Label", label, font, fontSize, new Color(0.918f, 0.945f, 0.965f),
+            buttonObject.transform, "Label", label, font, fontSize,
+            primary ? GuiHangXingUiTheme.Bg : GuiHangXingUiTheme.Ink,
             TextAlignmentOptions.Center,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-            Vector2.zero, Vector2.zero, false);
-
+            Vector2.zero, new Vector2(-24f, 0f), false, GuiHangXingUiTextRole.Heading);
         return button;
     }
 
@@ -840,11 +831,14 @@ public static class GuiHangXingUIBuilder
         TMP_Text[] texts = root.GetComponentsInChildren<TMP_Text>(true);
         for (int i = 0; i < texts.Length; i++)
         {
-            texts[i].font = font;
+            if (texts[i].font == null)
+            {
+                texts[i].font = font;
+            }
             EditorUtility.SetDirty(texts[i]);
         }
 
-        Debug.Log("GuiHangXing: 已向 " + texts.Length + " 个 TMP 文本应用字体 " + font.name);
+        Debug.Log("GuiHangXing: 原型 UI 字体角色已保留，已检查文本数 = " + texts.Length);
     }
 
     private static void PrewarmFont(TMP_FontAsset font)

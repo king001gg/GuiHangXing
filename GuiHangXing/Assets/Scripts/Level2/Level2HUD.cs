@@ -65,6 +65,7 @@ public sealed class Level2HUD : MonoBehaviour
     [SerializeField] private TMP_Text resultSpeedValue;
     [SerializeField] private TMP_Text resultPressureValue;
     [SerializeField] private TMP_Text resultSeal;
+    [SerializeField] private GameObject resultWarningTag;
     [SerializeField] private Button retryButton;
     [SerializeField] private Button backButton;
     [SerializeField] private Level2TelemetryChart chart;
@@ -174,9 +175,9 @@ public sealed class Level2HUD : MonoBehaviour
         int dvInt = Mathf.RoundToInt(totalDv);
 
         int p = 0;
-        p = Append(p, briefingDvBuffer, "全箭 Δv ");
+        p = Append(p, briefingDvBuffer, "");
         p = AppendInt(p, briefingDvBuffer, dvInt);
-        p = Append(p, briefingDvBuffer, " m/s");
+
         Commit(briefingDvText, briefingDvBuffer, p);
 
         float twr = 0f;
@@ -187,7 +188,7 @@ public sealed class Level2HUD : MonoBehaviour
         }
 
         p = 0;
-        p = Append(p, briefingTwrBuffer, "起飞推重比 ");
+        p = Append(p, briefingTwrBuffer, "");
         p = AppendFloat(p, briefingTwrBuffer, twr, 2);
         Commit(briefingTwrText, briefingTwrBuffer, p);
     }
@@ -408,6 +409,10 @@ public sealed class Level2HUD : MonoBehaviour
 
     private void HandleStateChanged(LaunchLevelManager.LaunchState state)
     {
+        MenuBackButton menuBack = GetComponent<MenuBackButton>();
+        bool showingResult = state == LaunchLevelManager.LaunchState.Success ||
+                             state == LaunchLevelManager.LaunchState.Failed;
+        if (menuBack != null) menuBack.SetVisible(!showingResult);
         switch (state)
         {
             case LaunchLevelManager.LaunchState.Countdown:
@@ -457,6 +462,8 @@ public sealed class Level2HUD : MonoBehaviour
 
     private void ShowResult(bool success, string reason)
     {
+        MenuBackButton menuBack = GetComponent<MenuBackButton>();
+        if (menuBack != null) menuBack.SetVisible(false);
         if (resultPanel != null) resultPanel.SetActive(true);
         if (briefingPanel != null) briefingPanel.SetActive(false);
         if (countdownRoot != null) countdownRoot.SetActive(false);
@@ -464,24 +471,19 @@ public sealed class Level2HUD : MonoBehaviour
         if (resultTitle != null)
         {
             resultTitle.text = success ? "发射成功" : "发射失败";
-            resultTitle.color = new Color(0.918f, 0.945f, 0.965f);
+            resultTitle.color = new Color(0.953f, 0.937f, 0.898f);
         }
 
         if (resultTitleCn != null)
         {
             resultTitleCn.text = success ? "SUCCESS" : "FAILURE";
             resultTitleCn.color = success
-                ? new Color(0.941f, 0.722f, 0.376f)
+                ? new Color(0.843f, 0.718f, 0.478f)
                 : new Color(1f, 0.36f, 0.28f);
         }
 
-        if (resultSeal != null)
-        {
-            resultSeal.text = success ? "入轨" : "未达";
-            resultSeal.color = success
-                ? new Color(0.941f, 0.722f, 0.376f)
-                : new Color(0.75f, 0.22f, 0.17f);
-        }
+        if (resultWarningTag != null) resultWarningTag.SetActive(false);
+
 
         if (resultReason != null)
         {

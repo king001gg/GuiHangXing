@@ -285,8 +285,8 @@ public sealed class Level2TechHUD : MonoBehaviour
             eventAges[i] += 0.1f;
             eventLines[i].text = eventTexts[i];
 
-            float alpha = Mathf.Clamp(1f - eventAges[i] / Mathf.Max(1f, eventLifetime), 0.58f, 1f);
-            Color color = i == 0 ? new Color(1f, 0.77f, 0.3f, alpha) : new Color(0.72f, 0.9f, 0.95f, alpha);
+            float alpha = Mathf.Clamp(1f - eventAges[i] / Mathf.Max(1f, eventLifetime), 0.72f, 1f);
+            Color color = i == 0 ? new Color(0.843f, 0.718f, 0.478f, alpha) : new Color(0.82f, 0.816f, 0.784f, alpha);
 
             // 新事件出现时轻微放大 + 淡入（U2 文字动效）。
             if (i == 0)

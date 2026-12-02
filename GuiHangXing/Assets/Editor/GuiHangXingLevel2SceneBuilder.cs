@@ -35,12 +35,12 @@ public static class GuiHangXingLevel2SceneBuilder
 
     private static Sprite uiSprite;
 
-    private static readonly Color HudCyan = new Color(0.52f, 1f, 0.88f);
-    private static readonly Color HudGold = new Color(1f, 0.77f, 0.3f);
-    private static readonly Color HudRed = new Color(1f, 0.28f, 0.2f);
-    private static readonly Color HudWhite = new Color(0.86f, 0.93f, 0.96f);
-    private static readonly Color PanelDark = new Color(0.008f, 0.025f, 0.042f, 0.79f);
-    private static readonly Color PanelDarker = new Color(0.006f, 0.014f, 0.024f, 0.95f);
+    private static readonly Color HudCyan = GuiHangXingUiTheme.InkDim;
+    private static readonly Color HudGold = GuiHangXingUiTheme.Gold;
+    private static readonly Color HudRed = GuiHangXingUiTheme.Red;
+    private static readonly Color HudWhite = GuiHangXingUiTheme.Ink;
+    private static readonly Color PanelDark = GuiHangXingUiTheme.Panel;
+    private static readonly Color PanelDarker = GuiHangXingUiTheme.PanelDeep;
     private static readonly Color ButtonTeal = new Color(0.04f, 0.33f, 0.36f, 0.96f);
     private static readonly Color ButtonGold = new Color(0.55f, 0.34f, 0.08f, 0.96f);
 
@@ -90,6 +90,7 @@ public static class GuiHangXingLevel2SceneBuilder
         public TMP_Text resultSpeedValue;
         public TMP_Text resultPressureValue;
         public TMP_Text resultSeal;
+        public GameObject resultWarningTag;
         public Button retryButton;
         public Button backButton;
         public Level2TelemetryChart chart;
@@ -395,11 +396,10 @@ public static class GuiHangXingLevel2SceneBuilder
         ApplyFontToAllTexts(ui.canvasObject.transform, finalFont);
         GuiHangXingExternalFontBuilder.ApplySpecialFonts(ui.canvasObject.transform);
         AddLegibilityShadows(ui.canvasObject.transform);
-        ForceChineseFont(ui.stateSas, finalFont);
         PrewarmFont(finalFont, ui.canvasObject.transform);
 
         // 常驻“返回菜单”按钮：运行时由 MenuBackButton 生成独立 Overlay Canvas，
-        // 放在右侧信息面板下方，任何阶段都可见。
+        // 简报/飞行显示，结算由 Level2HUD 隐藏以避免重复返回入口。
         MenuBackButton menuBack = ui.canvasObject.AddComponent<MenuBackButton>();
         SerializedObject menuBackData = new SerializedObject(menuBack);
         menuBackData.FindProperty("font").objectReferenceValue = finalFont;
@@ -409,6 +409,8 @@ public static class GuiHangXingLevel2SceneBuilder
         menuBackData.FindProperty("anchoredPosition").vector2Value = new Vector2(-140f, 150f);
         menuBackData.FindProperty("size").vector2Value = new Vector2(250f, 58f);
         menuBackData.FindProperty("entrySceneName").stringValue = "GuiHangXingEntry";
+        menuBackData.FindProperty("backgroundColor").colorValue = new Color(0.051f, 0.071f, 0.086f, 0.86f);
+        menuBackData.FindProperty("textColor").colorValue = GuiHangXingUiTheme.InkDim;
         menuBackData.ApplyModifiedPropertiesWithoutUndo();
 
         bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
@@ -863,56 +865,61 @@ public static class GuiHangXingLevel2SceneBuilder
         ui.countdownText = CreateText(countdownRoot.transform, "Countdown", "T−10", font, 170f,
             GuiHangXingUiTheme.Ink, TextAlignmentOptions.Center,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -40f), new Vector2(900f, 200f), false);
-        ui.countdownText.characterSpacing = 8f;
+            new Vector2(-280f, -10f), new Vector2(900f, 200f), false);
+        ui.countdownText.characterSpacing = 2f;
+        GuiHangXingUiTypography.Apply(ui.countdownText, GuiHangXingUiTextRole.Numeric);
 
         UiSpacingPulse countdownPulse = ui.countdownText.gameObject.AddComponent<UiSpacingPulse>();
         SerializedObject countdownPulseData = new SerializedObject(countdownPulse);
         countdownPulseData.FindProperty("target").objectReferenceValue = ui.countdownText;
-        countdownPulseData.FindProperty("baseSpacing").floatValue = 8f;
-        countdownPulseData.FindProperty("amplitude").floatValue = 12f;
+        countdownPulseData.FindProperty("baseSpacing").floatValue = 2f;
+        countdownPulseData.FindProperty("amplitude").floatValue = 5f;
         countdownPulseData.FindProperty("frequency").floatValue = 1f;
         countdownPulseData.ApplyModifiedPropertiesWithoutUndo();
 
         TMP_Text countdownHint = CreateText(countdownRoot.transform, "Countdown Hint",
-            "自动点火序列", font, 15f, GuiHangXingUiTheme.Ice,
+            "自动点火序列", font, 18f, GuiHangXingUiTheme.Gold,
             TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -244f), new Vector2(800f, 32f), false);
-        countdownHint.characterSpacing = 12f;
+            new Vector2(-280f, -190f), new Vector2(800f, 32f), false);
+        countdownHint.characterSpacing = 2f;
 
         CreatePanel(countdownRoot.transform, "Countdown Rule",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -220f), new Vector2(520f, 1f), GuiHangXingUiTheme.Hair(0.3f), false);
+            new Vector2(-280f, -166f), new Vector2(520f, 1f), GuiHangXingUiTheme.Hair(0.3f), false);
 
-        // ===== 任务简报（右侧，给倒计时运镜留出火箭画面） =====
+        // ===== 电影航天简报：高不透明信息区，右侧布局避让火箭 =====
         GameObject briefingPanel = CreatePanel(
             canvasObject.transform, "Briefing Panel",
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-            new Vector2(-140f, 30f), new Vector2(820f, 470f), PanelDarker, false);
-        CreateBorder(briefingPanel.transform, GuiHangXingUiTheme.Hair(0.18f), 1f);
+            new Vector2(-80f, -20f), new Vector2(720f, 760f),
+            new Color(0.051f, 0.071f, 0.086f, 0.98f), false);
+        CreateBorder(briefingPanel.transform, GuiHangXingUiTheme.Hair(0.15f), 1f);
         ui.briefingPanel = briefingPanel;
+        CreatePanel(briefingPanel.transform, "Briefing Accent",
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(32f, -30f), new Vector2(44f, 2f), GuiHangXingUiTheme.Gold, false);
 
         TMP_Text briefEyebrow = CreateText(briefingPanel.transform, "Briefing Eyebrow",
-            "任务 02 · 任务简报", font, 12f, GuiHangXingUiTheme.Ice,
+            "MISSION 02  /  FLIGHT BRIEFING", font, 15f, GuiHangXingUiTheme.Gold,
             TextAlignmentOptions.TopLeft,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -26f), new Vector2(740f, 22f), false);
-        briefEyebrow.characterSpacing = 10f;
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(92f, -20f), new Vector2(590f, 24f), false);
+        GuiHangXingUiTypography.Apply(briefEyebrow, GuiHangXingUiTextRole.Caption);
+        briefEyebrow.characterSpacing = 2f;
 
         ui.briefingTitleText = CreateText(briefingPanel.transform, "Title", "第二关 · 发射入轨",
-            font, 38f, GuiHangXingUiTheme.Gold, TextAlignmentOptions.TopLeft,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -56f), new Vector2(740f, 46f), false);
+            font, 42f, GuiHangXingUiTheme.Ink, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(32f, -60f), new Vector2(656f, 60f), false);
+        GuiHangXingUiTypography.Apply(ui.briefingTitleText, GuiHangXingUiTextRole.Heading);
 
         ui.briefingBodyText = CreateText(briefingPanel.transform, "Body",
-            "任务目标：高度达到 70 km，水平速度超过 2000 m/s。\n" +
-            "上升时要通过 Max Q：动压超过 45 kPa 且油门高于 70% 会结构解体。\n" +
-            "50 km 以上按空格：分离助推器 → 抛整流罩 → 抛芯一级。\n" +
-            "操作：A/D 或左/右按钮压杆，W/S 调节油门，T 切换 SAS，R 重开。",
-            font, 22f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.Left,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -116f), new Vector2(740f, 250f), true);
-
+            "任务目标：高度 70 km，水平速度超过 2000 m/s。\n" +
+            "50 km 以上按序分离：助推器 → 整流罩 → 芯一级。",
+            font, 22f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(32f, -136f), new Vector2(656f, 84f), true);
+        ui.briefingBodyText.lineSpacing = 8f;
         UiTypewriter briefingTypewriter = ui.briefingBodyText.gameObject.AddComponent<UiTypewriter>();
         SerializedObject typewriterData = new SerializedObject(briefingTypewriter);
         typewriterData.FindProperty("target").objectReferenceValue = ui.briefingBodyText;
@@ -920,62 +927,142 @@ public static class GuiHangXingLevel2SceneBuilder
         typewriterData.FindProperty("startDelay").floatValue = 0.25f;
         typewriterData.ApplyModifiedPropertiesWithoutUndo();
 
-        ui.briefingDvText = CreateText(briefingPanel.transform, "Dv", "全箭 Δv 0 m/s",
-            font, 26f, HudCyan, TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(-190f, -360f), new Vector2(380f, 36f), false);
+        CreatePanel(briefingPanel.transform, "MaxQ Accent",
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(32f, -238f), new Vector2(2f, 60f), GuiHangXingUiTheme.Amber, false);
+        TMP_Text maxQTitle = CreateText(briefingPanel.transform, "MaxQ Title", "MAX Q · 动压警告",
+            font, 20f, GuiHangXingUiTheme.Gold, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(48f, -232f), new Vector2(624f, 30f), false);
+        GuiHangXingUiTypography.Apply(maxQTitle, GuiHangXingUiTextRole.Heading);
+        CreateText(briefingPanel.transform, "MaxQ Detail", "动压超过 45 kPa 时，将油门控制在 70% 以下。",
+            font, 20f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(48f, -270f), new Vector2(624f, 40f), true);
 
-        ui.briefingTwrText = CreateText(briefingPanel.transform, "Twr", "起飞推重比 0.00",
-            font, 26f, HudCyan, TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(190f, -360f), new Vector2(380f, 36f), false);
-        CreateText(briefingPanel.transform, "Objectives",
-            "① 高度 70 km    ② 水平速度 2000 m/s    ③ 安全通过 Max Q",
-            font, 19f, new Color(0.72f, 0.90f, 0.95f), TextAlignmentOptions.Center,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -414f), new Vector2(760f, 30f), false);
+        string[] briefingCardNames = { "Dv Card", "Twr Card" };
+        for (int i = 0; i < briefingCardNames.Length; i++)
+        {
+            GameObject card = CreatePanel(briefingPanel.transform, briefingCardNames[i],
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(32f + i * 336f, -336f), new Vector2(320f, 110f),
+                new Color(0.075f, 0.094f, 0.106f, 1f), false);
+            CreateBorder(card.transform, GuiHangXingUiTheme.Hair(0.13f), 1f);
+        }
+        CreateText(briefingPanel.transform, "Dv Caption", "全箭 Δv",
+            font, 17f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(48f, -352f), new Vector2(280f, 26f), false);
+        ui.briefingDvText = CreateText(briefingPanel.transform, "Dv Value", "0",
+            font, 38f, GuiHangXingUiTheme.Ink, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(48f, -383f), new Vector2(225f, 52f), false);
+        GuiHangXingUiTypography.Apply(ui.briefingDvText, GuiHangXingUiTextRole.Numeric);
+        TMP_Text dvUnit = CreateText(briefingPanel.transform, "Dv Unit", "m/s",
+            font, 15f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(270f, -405f), new Vector2(66f, 24f), false);
+        GuiHangXingUiTypography.Apply(dvUnit, GuiHangXingUiTextRole.Numeric);
+        CreateText(briefingPanel.transform, "Twr Caption", "起飞推重比",
+            font, 17f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(384f, -352f), new Vector2(280f, 26f), false);
+        ui.briefingTwrText = CreateText(briefingPanel.transform, "Twr Value", "0.00",
+            font, 38f, GuiHangXingUiTheme.Ink, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(384f, -383f), new Vector2(280f, 52f), false);
+        GuiHangXingUiTypography.Apply(ui.briefingTwrText, GuiHangXingUiTextRole.Numeric);
 
+        TMP_Text checklistHeading = CreateText(briefingPanel.transform, "Checklist Title", "任务清单",
+            font, 16f, GuiHangXingUiTheme.Gold, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(32f, -472f), new Vector2(300f, 26f), false);
+        GuiHangXingUiTypography.Apply(checklistHeading, GuiHangXingUiTextRole.Heading);
+        string[] checklist = { "高度达到 70 km", "水平速度超过 2000 m/s", "安全通过 Max Q" };
+        for (int i = 0; i < checklist.Length; i++)
+        {
+            float y = -510f - i * 31f;
+            GameObject box = CreatePanel(briefingPanel.transform, "Checkbox " + i,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(34f, y), new Vector2(13f, 13f), Color.clear, false);
+            CreateBorder(box.transform, GuiHangXingUiTheme.Hair(0.42f), 1f);
+            CreateText(briefingPanel.transform, "Checklist Item " + i, checklist[i],
+                font, 18f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(60f, y + 4f), new Vector2(610f, 26f), false);
+        }
+
+        TMP_Text keysHeading = CreateText(briefingPanel.transform, "Keys Title", "飞行控制",
+            font, 16f, GuiHangXingUiTheme.Gold, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(32f, -614f), new Vector2(300f, 26f), false);
+        GuiHangXingUiTypography.Apply(keysHeading, GuiHangXingUiTextRole.Heading);
+        string[] keyCaps = { "A / D", "W / S", "SPACE", "T", "R" };
+        string[] keyDescs = { "压杆", "油门", "分离", "SAS", "重开" };
+        for (int i = 0; i < keyCaps.Length; i++)
+        {
+            int column = i < 3 ? 0 : 1;
+            int row = i < 3 ? i : i - 3;
+            float x = 32f + column * 336f;
+            float y = -650f - row * 29f;
+            GameObject keyChip = CreatePanel(briefingPanel.transform, "Key Chip " + i,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(x, y), new Vector2(78f, 24f), new Color(0.09f, 0.11f, 0.12f, 1f), false);
+            CreateBorder(keyChip.transform, GuiHangXingUiTheme.Hair(0.20f), 1f);
+            TMP_Text keyLabel = CreateText(keyChip.transform, "Key Label", keyCaps[i], font, 12f,
+                GuiHangXingUiTheme.InkDim, TextAlignmentOptions.Center,
+                new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(78f, 24f), false);
+            GuiHangXingUiTypography.Apply(keyLabel, GuiHangXingUiTextRole.Keycap);
+            CreateText(briefingPanel.transform, "Key Desc " + i, keyDescs[i],
+                font, 17f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(x + 94f, y + 2f), new Vector2(220f, 26f), false);
+        }
         // ===== 结算复盘（U3 编辑式布局） =====
         GameObject resultPanel = CreatePanel(
             canvasObject.transform, "Result Panel",
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
             Vector2.zero, Vector2.zero,
-            new Color(0.016f, 0.020f, 0.028f, 0.955f), true);
+            new Color(0.051f, 0.071f, 0.086f, 0.97f), true);
         ui.resultPanel = resultPanel;
         CreateBorder(resultPanel.transform, GuiHangXingUiTheme.Hair(0.14f), 1f);
 
         TMP_Text debriefEyebrow = CreateText(resultPanel.transform, "Debrief Eyebrow",
-            "任务 02 · 复盘", font, 12f, GuiHangXingUiTheme.Ice,
+            "MISSION 02  /  FLIGHT DEBRIEF", font, 16f, GuiHangXingUiTheme.Gold,
             TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(96f, -96f), new Vector2(520f, 22f), false);
-        debriefEyebrow.characterSpacing = 12f;
+        debriefEyebrow.characterSpacing = 2f;
+        GuiHangXingUiTypography.Apply(debriefEyebrow, GuiHangXingUiTextRole.Caption);
 
         ui.resultTitle = CreateText(resultPanel.transform, "Result Title", "发射失败",
-            font, 92f, GuiHangXingUiTheme.Ink, TextAlignmentOptions.TopLeft,
+            font, 76f, GuiHangXingUiTheme.Ink, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(96f, -142f), new Vector2(760f, 120f), false);
-        ui.resultTitle.characterSpacing = 12f;
+            new Vector2(96f, -160f), new Vector2(610f, 114f), false);
+        ui.resultTitle.characterSpacing = 2f;
+        GuiHangXingUiTypography.Apply(ui.resultTitle, GuiHangXingUiTextRole.Heading);
 
-        ui.resultTitleCn = CreateText(resultPanel.transform, "Result Title CN", "发射失败",
+        ui.resultTitleCn = CreateText(resultPanel.transform, "Result Title CN", "FAILURE",
             font, 30f, GuiHangXingUiTheme.Red, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(96f, -270f), new Vector2(520f, 40f), false);
-        ui.resultTitleCn.characterSpacing = 10f;
+            new Vector2(100f, -286f), new Vector2(520f, 44f), false);
+        ui.resultTitleCn.characterSpacing = 3f;
+        GuiHangXingUiTypography.Apply(ui.resultTitleCn, GuiHangXingUiTextRole.Caption);
 
         ui.resultReason = CreateText(resultPanel.transform, "Result Reason", "",
-            font, 18f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
+            font, 22f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(96f, -330f), new Vector2(560f, 130f), true);
-        ui.resultReason.lineSpacing = 12f;
+            new Vector2(100f, -356f), new Vector2(540f, 154f), true);
+        ui.resultReason.lineSpacing = 10f;
 
         ui.retryButton = CreateTextActionButton(
             resultPanel.transform, "Retry", "重新发射", "R", font,
-            new Vector2(96f, 156f), new Vector2(300f, 44f));
+            new Vector2(96f, 156f), new Vector2(320f, 54f));
 
         ui.backButton = CreateTextActionButton(
             resultPanel.transform, "Back", "返回菜单", "ESC", font,
-            new Vector2(96f, 100f), new Vector2(300f, 44f));
+            new Vector2(96f, 94f), new Vector2(320f, 54f));
 
         // 曲线区域
         CreatePanel(resultPanel.transform, "Chart Rule",
@@ -983,16 +1070,17 @@ public static class GuiHangXingLevel2SceneBuilder
             new Vector2(760f, -150f), new Vector2(1000f, 1f), GuiHangXingUiTheme.Hair(0.16f), false);
 
         TMP_Text chartTitleText = CreateText(resultPanel.transform, "Chart Title", "飞行遥测",
-            font, 12f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
+            font, 18f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(760f, -168f), new Vector2(500f, 22f), false);
-        chartTitleText.characterSpacing = 10f;
+        chartTitleText.characterSpacing = 1f;
+        GuiHangXingUiTypography.Apply(chartTitleText, GuiHangXingUiTextRole.Heading);
 
-        TMP_Text chartLegend = CreateText(resultPanel.transform, "Chart Legend", "— 高度    — 水平速度",
-            font, 12f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopRight,
+        TMP_Text chartLegend = CreateText(resultPanel.transform, "Chart Legend", "高度 · 冰青    速度 · 柔金",
+            font, 16f, GuiHangXingUiTheme.InkDim, TextAlignmentOptions.TopRight,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(760f, -168f), new Vector2(1000f, 22f), false);
-        chartLegend.characterSpacing = 6f;
+        chartLegend.characterSpacing = 0f;
 
         GameObject chartObject = new GameObject(
             "Telemetry Chart", typeof(RectTransform), typeof(Level2TelemetryChart), typeof(CanvasGroup));
@@ -1009,10 +1097,10 @@ public static class GuiHangXingLevel2SceneBuilder
         ui.chartGroup = chartObject.GetComponent<CanvasGroup>();
 
         TMP_Text axisText = CreateText(resultPanel.transform, "Chart Axis", "时间 →",
-            font, 11f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopRight,
+            font, 14f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopRight,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(760f, -506f), new Vector2(1000f, 22f), false);
-        axisText.characterSpacing = 8f;
+        axisText.characterSpacing = 1f;
 
         // 四列数字
         GameObject statsRoot = new GameObject("Result Stats", typeof(RectTransform));
@@ -1032,27 +1120,31 @@ public static class GuiHangXingLevel2SceneBuilder
         {
             float x = i * 250f;
 
-            CreatePanel(statsRoot.transform, "Stat Rule " + i,
+            GameObject statCard = CreatePanel(statsRoot.transform, "Stat Card " + i,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, 0f), new Vector2(220f, 1f), GuiHangXingUiTheme.Hair(0.18f), false);
+                new Vector2(x, -4f), new Vector2(232f, 132f),
+                new Color(0.10f, 0.12f, 0.14f, 0.52f), false);
+            CreateBorder(statCard.transform, new Color(1f, 1f, 1f, 0.10f), 1f);
 
             TMP_Text label = CreateText(statsRoot.transform, "Stat Label " + i, statLabels[i],
-                font, 11f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
+                font, 16f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, -16f), new Vector2(220f, 22f), false);
-            label.characterSpacing = 6f;
+                new Vector2(x + 16f, -19f), new Vector2(205f, 25f), false);
+            label.characterSpacing = 0f;
 
             statValues[i] = CreateText(statsRoot.transform, "Stat Value " + i, "0",
                 font, 34f, GuiHangXingUiTheme.Ink, TextAlignmentOptions.TopLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, -44f), new Vector2(180f, 46f), false);
-            statValues[i].characterSpacing = 2f;
+                new Vector2(x + 16f, -54f), new Vector2(174f, 48f), false);
+            statValues[i].characterSpacing = 0f;
+            GuiHangXingUiTypography.Apply(statValues[i], GuiHangXingUiTextRole.Numeric);
 
             TMP_Text unit = CreateText(statsRoot.transform, "Stat Unit " + i, statUnits[i],
-                font, 11f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
+                font, 14f, GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.TopLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x + 158f, -56f), new Vector2(60f, 22f), false);
-            unit.characterSpacing = 4f;
+                new Vector2(x + 170f, -74f), new Vector2(56f, 24f), false);
+            unit.characterSpacing = 0f;
+            GuiHangXingUiTypography.Apply(unit, GuiHangXingUiTextRole.Numeric);
         }
 
         ui.resultTimeValue = statValues[0];
@@ -1060,18 +1152,9 @@ public static class GuiHangXingLevel2SceneBuilder
         ui.resultSpeedValue = statValues[2];
         ui.resultPressureValue = statValues[3];
 
-        // 朱砂印章
-        GameObject seal = CreatePanel(resultPanel.transform, "Result Seal",
-            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(-150f, 300f), new Vector2(124f, 124f), new Color(0f, 0f, 0f, 0f), false);
-        CreateBorder(seal.transform, new Color(0.75f, 0.22f, 0.17f, 0.85f), 2f);
-        seal.transform.localRotation = Quaternion.Euler(0f, 0f, 7f);
-
-        ui.resultSeal = CreateText(seal.transform, "Seal Text", "未达",
-            font, 38f, new Color(0.75f, 0.22f, 0.17f), TextAlignmentOptions.Center,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 0f), new Vector2(116f, 60f), false);
-        ui.resultSeal.characterSpacing = 4f;
+        // 失败原因只在左侧正文显示一次，避免重复警告卡片分散注意力。
+        ui.resultWarningTag = null;
+        ui.resultSeal = null;
         // 倒计时数字要盖在任务简报之上，否则会被简报面板遮住。
         ui.countdownRoot.transform.SetSiblingIndex(ui.briefingPanel.transform.GetSiblingIndex() + 1);
 
@@ -1116,13 +1199,14 @@ public static class GuiHangXingLevel2SceneBuilder
 
         ui.sasButton = CreateGhostControlButton(
             controlBar.transform, "Sas", "SAS", "T", font,
-            new Vector2(490f, buttonY), new Vector2(buttonW, buttonH));
+            new Vector2(510f, buttonY), new Vector2(236f, buttonH));
 
         // 直接复用按钮自带的文字作为 SAS 模式标签，避免两段文字叠在一起。
         ui.sasButtonLabel = ui.sasButton.GetComponentInChildren<TMP_Text>(true);
         if (ui.sasButtonLabel != null)
         {
-            ui.sasButtonLabel.fontSize = 20f;
+            ui.sasButtonLabel.fontSize = 18f;
+            ui.sasButtonLabel.rectTransform.sizeDelta = new Vector2(174f, 32f);
             ui.sasButtonLabel.text = "SAS:锁定姿态";
         }
 
@@ -1144,23 +1228,32 @@ public static class GuiHangXingLevel2SceneBuilder
         Image image = buttonObject.GetComponent<Image>();
         Button button = buttonObject.AddComponent<Button>();
         button.targetGraphic = image;
-        button.transition = Selectable.Transition.None;
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock buttonColors = button.colors;
+        buttonColors.normalColor = Color.white;
+        buttonColors.highlightedColor = new Color(1f, 0.89f, 0.69f, 1f);
+        buttonColors.selectedColor = buttonColors.highlightedColor;
+        buttonColors.pressedColor = new Color(0.74f, 0.62f, 0.46f, 1f);
+        buttonColors.disabledColor = new Color(0.35f, 0.35f, 0.35f, 0.65f);
+        button.colors = buttonColors;
 
-        CreateBorder(buttonObject.transform, GuiHangXingUiTheme.WithAlpha(GuiHangXingUiTheme.Ice, 0.26f), 1f);
+        CreateBorder(buttonObject.transform, GuiHangXingUiTheme.WithAlpha(GuiHangXingUiTheme.Gold, 0.35f), 1f);
 
         TMP_Text labelText = CreateText(
             buttonObject.transform, "Label", label, font, 22f, GuiHangXingUiTheme.Ink,
             TextAlignmentOptions.Left,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
             new Vector2(20f, 0f), new Vector2(size.x - 110f, 30f), false);
-        labelText.characterSpacing = 4f;
+        labelText.characterSpacing = 0f;
+        GuiHangXingUiTypography.Apply(labelText, GuiHangXingUiTextRole.Heading);
 
         TMP_Text keyText = CreateText(
             buttonObject.transform, "Key Hint", keyHint, font, 12f, GuiHangXingUiTheme.InkDim,
             TextAlignmentOptions.Right,
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
             new Vector2(-16f, 0f), new Vector2(100f, 22f), false);
-        keyText.characterSpacing = 6f;
+        keyText.characterSpacing = 0f;
+        GuiHangXingUiTypography.Apply(keyText, GuiHangXingUiTextRole.Keycap);
 
         return button;
     }
@@ -1186,35 +1279,37 @@ public static class GuiHangXingLevel2SceneBuilder
         Color ink = GuiHangXingUiTheme.Ink;
         Color dim = GuiHangXingUiTheme.InkDim;
         Color faint = GuiHangXingUiTheme.InkFaint;
-        Color ice = GuiHangXingUiTheme.Ice;
-        Color labelColor = new Color(0.80f, 0.87f, 0.92f);
+        Color ice = GuiHangXingUiTheme.Gold;
+        Color labelColor = GuiHangXingUiTheme.InkDim;
 
         TMP_Text mission = CreateText(parent, "Mission Tag", "任务 02 · 上升段", font, 16f, ice,
             TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(115f, -52f), new Vector2(520f, 26f), false);
-        mission.characterSpacing = 8f;
+        mission.characterSpacing = 2f;
+        GuiHangXingUiTypography.Apply(mission, GuiHangXingUiTextRole.Heading);
 
         ui.topClock = CreateText(parent, "Top Clock", "T+ 00:00.0", font, 16f, labelColor,
             TextAlignmentOptions.TopRight, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
             new Vector2(-115f, -52f), new Vector2(320f, 26f), false);
-        ui.topClock.characterSpacing = 5f;
+        ui.topClock.characterSpacing = 0f;
+        GuiHangXingUiTypography.Apply(ui.topClock, GuiHangXingUiTextRole.Numeric);
 
         GameObject warningGroup = CreatePanel(parent, "MAX Q Warning",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -42f), new Vector2(680f, 38f),
-            new Color(0.28f, 0.16f, 0.06f, 0.55f), false);
+            new Color(0.22f, 0.10f, 0.06f, 0.96f), false);
         ui.missionWarningGroup = warningGroup;
 
         GameObject warningBar = CreatePanel(warningGroup.transform, "Warning Bar",
             new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f),
-            Vector2.zero, new Vector2(2f, 0f), new Color(1f, 0.62f, 0.29f, 0.95f), false);
+            Vector2.zero, new Vector2(2f, 0f), GuiHangXingUiTheme.Red, false);
         ui.warningBar = warningBar.GetComponent<Image>();
 
-        ui.missionWarning = CreateText(warningGroup.transform, "Warning Text", "", font, 14f,
-            new Color(1f, 0.84f, 0.64f), TextAlignmentOptions.Left,
+        ui.missionWarning = CreateText(warningGroup.transform, "Warning Text", "", font, 19f,
+            new Color(1f, 0.84f, 0.79f), TextAlignmentOptions.Left,
             new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
             new Vector2(24f, 0f), new Vector2(-40f, 26f), false);
-        ui.missionWarning.characterSpacing = 8f;
+        ui.missionWarning.characterSpacing = 0f;
         warningGroup.SetActive(false);
 
         GameObject spine = new GameObject("Flight Spine", typeof(RectTransform));
@@ -1226,10 +1321,10 @@ public static class GuiHangXingLevel2SceneBuilder
         spineRect.anchoredPosition = new Vector2(150f, -108f);
         spineRect.sizeDelta = new Vector2(560f, 560f);
 
-        TMP_Text altLabel = CreateText(spine.transform, "Altitude Label", "高度 · 公里", font, 15f, labelColor,
+        TMP_Text altLabel = CreateText(spine.transform, "Altitude Label", "高度 · 公里", font, 18f, labelColor,
             TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             Vector2.zero, new Vector2(400f, 24f), false);
-        altLabel.characterSpacing = 10f;
+        altLabel.characterSpacing = 2f;
 
         GameObject rollerObject = new GameObject("Altitude Roller",
             typeof(RectTransform), typeof(RectMask2D), typeof(UiNumberRoller));
@@ -1239,19 +1334,21 @@ public static class GuiHangXingLevel2SceneBuilder
         rollerRect.anchorMax = new Vector2(0f, 1f);
         rollerRect.pivot = new Vector2(0f, 1f);
         rollerRect.anchoredPosition = new Vector2(-4f, -26f);
-        rollerRect.sizeDelta = new Vector2(520f, 150f);
+        rollerRect.sizeDelta = new Vector2(520f, 190f);
 
         ui.spineAltValue = CreateText(rollerObject.transform, "Altitude Current", "0.0", font, 112f, ink,
             TextAlignmentOptions.Left, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            Vector2.zero, new Vector2(520f, 150f), false);
-        ui.spineAltValue.characterSpacing = 2f;
+            Vector2.zero, new Vector2(520f, 190f), false);
+        ui.spineAltValue.characterSpacing = 0f;
+        GuiHangXingUiTypography.Apply(ui.spineAltValue, GuiHangXingUiTextRole.Numeric);
         ui.spineAltValue.enableWordWrapping = false;
         ui.spineAltValue.rectTransform.anchoredPosition = Vector2.zero;
 
         TMP_Text altNext = CreateText(rollerObject.transform, "Altitude Next", "0.0", font, 112f, ink,
             TextAlignmentOptions.Left, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(0f, -150f), new Vector2(520f, 150f), false);
-        altNext.characterSpacing = 2f;
+            new Vector2(0f, -190f), new Vector2(520f, 190f), false);
+        altNext.characterSpacing = 0f;
+        GuiHangXingUiTypography.Apply(altNext, GuiHangXingUiTextRole.Numeric);
         altNext.enableWordWrapping = false;
 
         ui.spineAltitudeRoller = rollerObject.GetComponent<UiNumberRoller>();
@@ -1260,7 +1357,7 @@ public static class GuiHangXingLevel2SceneBuilder
         SerializedObject rollerData = new SerializedObject(ui.spineAltitudeRoller);
         rollerData.FindProperty("currentText").objectReferenceValue = ui.spineAltValue;
         rollerData.FindProperty("nextText").objectReferenceValue = altNext;
-        rollerData.FindProperty("lineHeight").floatValue = 150f;
+        rollerData.FindProperty("lineHeight").floatValue = 190f;
         rollerData.FindProperty("rollDuration").floatValue = 0.18f;
         rollerData.ApplyModifiedPropertiesWithoutUndo();
 
@@ -1279,15 +1376,16 @@ public static class GuiHangXingLevel2SceneBuilder
             float x = col == 0 ? 0f : 280f;
             float y = rowY[row];
 
-            TMP_Text label = CreateText(spine.transform, "Label " + i, labels[i], font, 15f, labelColor,
+            TMP_Text label = CreateText(spine.transform, "Label " + i, labels[i], font, 17f, labelColor,
                 TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(x, y), new Vector2(200f, 22f), false);
-            label.characterSpacing = 8f;
+            label.characterSpacing = 1f;
 
             TMP_Text value = CreateText(spine.transform, "Value " + i, "—", font, 26f, ink,
                 TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(x, y - 22f), new Vector2(256f, 34f), false);
-            value.characterSpacing = 2f;
+            value.characterSpacing = 0f;
+            GuiHangXingUiTypography.Apply(value, GuiHangXingUiTextRole.Numeric);
             values[i] = value;
 
             CreatePanel(spine.transform, "Row Rule " + i,
@@ -1311,8 +1409,8 @@ public static class GuiHangXingLevel2SceneBuilder
         stateRect.anchoredPosition = new Vector2(-150f, -108f);
         stateRect.sizeDelta = new Vector2(300f, 380f);
 
-        string[] stateLabels = { "最大动压", "油门", "分级", "SAS", "重力转弯" };
-        TMP_Text[] stateValues = new TMP_Text[5];
+        string[] stateLabels = { "最大动压", "油门", "分级", "SAS" };
+        TMP_Text[] stateValues = new TMP_Text[stateLabels.Length];
         for (int i = 0; i < stateLabels.Length; i++)
         {
             float y = -i * 58f;
@@ -1321,26 +1419,22 @@ public static class GuiHangXingLevel2SceneBuilder
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
                 new Vector2(0f, y - 12f), new Vector2(0f, 1f), GuiHangXingUiTheme.Hair(0.12f), false);
 
-            TMP_Text label = CreateText(state.transform, "State Label " + i, stateLabels[i], font, 15f, labelColor,
+            TMP_Text label = CreateText(state.transform, "State Label " + i, stateLabels[i], font, 17f, labelColor,
                 TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(0f, y), new Vector2(200f, 22f), false);
-            label.characterSpacing = 8f;
+            label.characterSpacing = 1f;
 
             stateValues[i] = CreateText(state.transform, "State Value " + i, "—", font, 24f, ink,
                 TextAlignmentOptions.TopRight, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(0f, y - 24f), new Vector2(300f, 30f), false);
-            stateValues[i].characterSpacing = 2f;
+            stateValues[i].characterSpacing = 0f;
+            GuiHangXingUiTypography.Apply(stateValues[i], i < 3 ? GuiHangXingUiTextRole.Numeric : GuiHangXingUiTextRole.Body);
         }
 
         ui.stateMaxQ = stateValues[0];
         ui.stateThrottle = stateValues[1];
         ui.stateStage = stateValues[2];
         ui.stateSas = stateValues[3];
-        if (stateValues[4] != null)
-        {
-            stateValues[4].text = "待命";
-            stateValues[4].color = dim;
-        }
 
         Canvas owningCanvas = parent.GetComponentInParent<Canvas>();
         if (owningCanvas != null)
@@ -1355,30 +1449,42 @@ public static class GuiHangXingLevel2SceneBuilder
         GameObject root = CreatePanel(
             parent, objectName,
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-            anchoredPosition, size, new Color(0f, 0f, 0f, 0f), true);
+            anchoredPosition, size, new Color(0.09f, 0.10f, 0.105f, 0.86f), true);
 
         Image image = root.GetComponent<Image>();
         Button button = root.AddComponent<Button>();
         button.targetGraphic = image;
-        button.transition = Selectable.Transition.None;
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock buttonColors = button.colors;
+        buttonColors.normalColor = Color.white;
+        buttonColors.highlightedColor = new Color(1f, 0.89f, 0.69f, 1f);
+        buttonColors.selectedColor = buttonColors.highlightedColor;
+        buttonColors.pressedColor = new Color(0.74f, 0.62f, 0.46f, 1f);
+        buttonColors.disabledColor = new Color(0.35f, 0.35f, 0.35f, 0.65f);
+        button.colors = buttonColors;
+        root.AddComponent<UiButtonHover>();
 
-        CreatePanel(root.transform, "Action Rule",
-            new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-            Vector2.zero, new Vector2(0f, 1f), GuiHangXingUiTheme.Hair(0.32f), false);
+        CreateBorder(root.transform, GuiHangXingUiTheme.Hair(0.22f), 1f);
 
         TMP_Text labelText = CreateText(
-            root.transform, "Label", label, font, 18f, GuiHangXingUiTheme.Gold,
+            root.transform, "Label", label, font, 22f, GuiHangXingUiTheme.Ink,
             TextAlignmentOptions.Left,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            Vector2.zero, new Vector2(size.x - 100f, 30f), false);
-        labelText.characterSpacing = 6f;
+            new Vector2(18f, 0f), new Vector2(size.x - 110f, 30f), false);
+        labelText.characterSpacing = 0f;
+        GuiHangXingUiTypography.Apply(labelText, GuiHangXingUiTextRole.Heading);
 
-        TMP_Text keyText = CreateText(
-            root.transform, "Key", keyHint, font, 11f, GuiHangXingUiTheme.InkDim,
-            TextAlignmentOptions.Right,
+        GameObject keyChip = CreatePanel(root.transform, "Key Chip",
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-            Vector2.zero, new Vector2(90f, 24f), false);
-        keyText.characterSpacing = 8f;
+            new Vector2(-14f, 0f), new Vector2(48f, 26f), new Color(0.02f, 0.05f, 0.07f, 0.45f), false);
+        CreateBorder(keyChip.transform, GuiHangXingUiTheme.Hair(0.25f), 1f);
+        TMP_Text keyText = CreateText(
+            keyChip.transform, "Key Hint", keyHint, font, 11f, new Color(0.85f, 0.91f, 0.94f),
+            TextAlignmentOptions.Center,
+            new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(48f, 24f), false);
+        keyText.characterSpacing = 0f;
+        GuiHangXingUiTypography.Apply(keyText, GuiHangXingUiTextRole.Keycap);
 
         return button;
     }
@@ -1397,18 +1503,19 @@ public static class GuiHangXingLevel2SceneBuilder
         GameObject ladder = CreatePanel(canvas, "Pitch Ladder",
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0f, 120f), new Vector2(860f, 92f),
-            new Color(0.016f, 0.024f, 0.039f, 0.30f), false);
+            new Color(0.051f, 0.071f, 0.086f, 0.76f), false);
         ui.pitchLadderPanel = ladder;
 
         TMP_Text ladderTitle = CreateText(ladder.transform, "Title", "地平线", font, 14f, HudCyan,
             TextAlignmentOptions.Left, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
             new Vector2(16f, 12f), new Vector2(140f, 24f), false);
-        ladderTitle.characterSpacing = 5f;
+        ladderTitle.characterSpacing = 1f;
 
-        CreateText(ladder.transform, "Range", "-30° … +90°", font, 14f,
-            new Color(0.72f, 0.84f, 0.90f, 0.82f), TextAlignmentOptions.Left,
+        TMP_Text rangeText = CreateText(ladder.transform, "Range", "-30° … +90°", font, 14f,
+            GuiHangXingUiTheme.InkFaint, TextAlignmentOptions.Left,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
             new Vector2(16f, -12f), new Vector2(140f, 22f), false);
+        GuiHangXingUiTypography.Apply(rangeText, GuiHangXingUiTextRole.Numeric);
 
         float usable = 660f;
         int[] angles = { -30, -15, 0, 15, 30, 45, 60, 75, 90 };
@@ -1422,12 +1529,13 @@ public static class GuiHangXingLevel2SceneBuilder
             CreatePanel(ladder.transform, "Tick " + angle,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(x, 4f), new Vector2(2f, major ? 18f : 10f),
-                new Color(0.55f, 0.8f, 0.88f, major ? 0.7f : 0.4f), false);
+                GuiHangXingUiTheme.Hair(major ? 0.65f : 0.35f), false);
 
-            CreateText(ladder.transform, "Angle " + angle, angle + "°", font, 16f,
-                new Color(0.74f, 0.85f, 0.90f, 0.9f), TextAlignmentOptions.Center,
+            TMP_Text angleText = CreateText(ladder.transform, "Angle " + angle, angle + "°", font, 16f,
+                GuiHangXingUiTheme.InkDim, TextAlignmentOptions.Center,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(x, -19f), new Vector2(60f, 22f), false);
+            GuiHangXingUiTypography.Apply(angleText, GuiHangXingUiTextRole.Numeric);
         }
 
         GameObject pointer = CreatePanel(ladder.transform, "Pointer",
@@ -1443,13 +1551,13 @@ public static class GuiHangXingLevel2SceneBuilder
         // ----- 事件时间轴 -----
         GameObject eventPanel = CreatePanel(canvas, "Event Log",
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(96f, 286f), new Vector2(470f, 210f), new Color(0.016f, 0.024f, 0.039f, 0.30f), false);
+            new Vector2(96f, 286f), new Vector2(470f, 210f), new Color(0.051f, 0.071f, 0.086f, 0.76f), false);
         ui.eventLogPanel = eventPanel;
 
         TMP_Text eventTitle = CreateText(eventPanel.transform, "Title", "任务时间线", font, 14f, HudCyan,
             TextAlignmentOptions.Left, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(28f, -8f), new Vector2(360f, 22f), false);
-        eventTitle.characterSpacing = 5f;
+        eventTitle.characterSpacing = 1f;
 
         CreatePanel(eventPanel.transform, "Timeline Rule",
             new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f),
@@ -1459,10 +1567,10 @@ public static class GuiHangXingLevel2SceneBuilder
         for (int i = 0; i < ui.eventLines.Length; i++)
         {
             ui.eventLines[i] = CreateText(eventPanel.transform, "Event Line " + i, "", font, 18f,
-                new Color(0.72f, 0.9f, 0.95f, 0.9f), TextAlignmentOptions.Left,
+                GuiHangXingUiTheme.InkDim, TextAlignmentOptions.Left,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(30f, -44f - i * 36f), new Vector2(420f, 26f), false);
-            ui.eventLines[i].characterSpacing = 2f;
+            ui.eventLines[i].characterSpacing = 0f;
         }
     }
 
@@ -1471,7 +1579,7 @@ public static class GuiHangXingLevel2SceneBuilder
         Vector2 anchor, Vector2 pivot, Vector2 position, string title, Color titleColor)
     {
         GameObject tape = CreatePanel(parent, name, anchor, anchor, pivot, position,
-            new Vector2(96f, 620f), new Color(0.016f, 0.024f, 0.039f, 0.35f), false);
+            new Vector2(96f, 620f), new Color(0.051f, 0.071f, 0.086f, 0.74f), false);
         tapePanel = tape;
 
         TMP_Text tapeTitle = CreateText(tape.transform, "Tape Title", title, font, 14f, titleColor,
@@ -1483,11 +1591,12 @@ public static class GuiHangXingLevel2SceneBuilder
         for (int i = 0; i < labels.Length; i++)
         {
             bool center = i == labels.Length / 2;
-            Color color = center ? HudGold : new Color(0.80f, 0.88f, 0.92f, 0.95f);
+            Color color = center ? HudGold : GuiHangXingUiTheme.InkDim;
             labels[i] = CreateText(tape.transform, "Tick " + i, "0", font, center ? 20f : 17f, color,
                 TextAlignmentOptions.Center,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, (3 - i) * 72f), new Vector2(104f, 28f), false);
+            GuiHangXingUiTypography.Apply(labels[i], GuiHangXingUiTextRole.Numeric);
         }
 
         CreatePanel(tape.transform, "Center Marker",
@@ -1577,6 +1686,7 @@ public static class GuiHangXingLevel2SceneBuilder
         hudData.FindProperty("resultSpeedValue").objectReferenceValue = ui.resultSpeedValue;
         hudData.FindProperty("resultPressureValue").objectReferenceValue = ui.resultPressureValue;
         hudData.FindProperty("resultSeal").objectReferenceValue = ui.resultSeal;
+        hudData.FindProperty("resultWarningTag").objectReferenceValue = ui.resultWarningTag;
         hudData.FindProperty("retryButton").objectReferenceValue = ui.retryButton;
         hudData.FindProperty("backButton").objectReferenceValue = ui.backButton;
 
@@ -1624,68 +1734,25 @@ public static class GuiHangXingLevel2SceneBuilder
 
     private static void AddLegibilityShadows(Transform root)
     {
-        TMP_Text[] texts = root.GetComponentsInChildren<TMP_Text>(true);
-        for (int i = 0; i < texts.Length; i++)
-        {
-            TMP_Text text = texts[i];
-            if (text == null || text.fontSize > 24f) continue;
-            if (text.GetComponent<Shadow>() != null) continue;
-            Shadow shadow = text.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.45f);
-            shadow.effectDistance = new Vector2(1f, -1f);
-            shadow.useGraphicAlpha = true;
-        }
-    }
-
-    private static void ForceChineseFont(TMP_Text text, TMP_FontAsset font)
-    {
-        if (text == null || font == null) return;
-        text.font = font;
-        SerializedObject data = new SerializedObject(text);
-        SerializedProperty fontAsset = data.FindProperty("m_fontAsset");
-        if (fontAsset != null) fontAsset.objectReferenceValue = font;
-        SerializedProperty sharedMaterial = data.FindProperty("m_sharedMaterial");
-        if (sharedMaterial != null && font.material != null) sharedMaterial.objectReferenceValue = font.material;
-        data.ApplyModifiedPropertiesWithoutUndo();
-        EditorUtility.SetDirty(text);
+        UiTextShadowUtility.ApplySmallTextShadows(root);
     }
 
     private static void ApplyFontToAllTexts(Transform root, TMP_FontAsset font)
     {
         TMP_Text[] texts = root.GetComponentsInChildren<TMP_Text>(true);
-        int applied = 0;
-
         for (int i = 0; i < texts.Length; i++)
         {
             TMP_Text text = texts[i];
             if (text == null) continue;
-
-            // 先通过 TMP 属性切换字体，再把序列化字段直接写死：
-            // 批处理模式新建的 TMP 文本有时不会把 .font 的赋值写进场景，
-            // 直接写 m_fontAsset / m_sharedMaterial 可以保证字体引用正确保存。
-            if (font != null)
-            {
-                text.font = font;
-
-                SerializedObject data = new SerializedObject(text);
-                SerializedProperty fontAsset = data.FindProperty("m_fontAsset");
-                if (fontAsset != null) fontAsset.objectReferenceValue = font;
-
-                SerializedProperty sharedMaterial = data.FindProperty("m_sharedMaterial");
-                if (sharedMaterial != null && font.material != null)
-                {
-                    sharedMaterial.objectReferenceValue = font.material;
-                }
-
-                data.ApplyModifiedPropertiesWithoutUndo();
-                applied++;
-            }
-
+            if (text.font == null && font != null) text.font = font;
+            SerializedObject data = new SerializedObject(text);
+            SerializedProperty fontAsset = data.FindProperty("m_fontAsset");
+            if (fontAsset != null) fontAsset.objectReferenceValue = text.font;
+            SerializedProperty material = data.FindProperty("m_sharedMaterial");
+            if (material != null && text.font != null) material.objectReferenceValue = text.font.material;
+            data.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(text);
         }
-
-        Debug.Log("GuiHangXing: 第二关 UI 字体 = " + (font != null ? font.name : "null") +
-                  "，已应用文本数 = " + applied + "/" + texts.Length);
     }
 
     private static void PrewarmFont(TMP_FontAsset font, Transform root)
@@ -1862,6 +1929,7 @@ public static class GuiHangXingLevel2SceneBuilder
 
         TextMeshProUGUI text = textObject.AddComponent<TextMeshProUGUI>();
         text.font = font;
+        GuiHangXingUiTypography.Apply(text, GuiHangXingUiTextRole.Body);
         text.fontSize = fontSize;
         text.text = content;
         text.color = color;

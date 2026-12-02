@@ -177,6 +177,59 @@ public static class GuiHangXingProceduralTextures
         }
     }
 
+    /// <summary>火箭箭体面板线法线贴图（程序化，无外部资源）。</summary>
+    public static Texture2D GetOrCreatePanelNormal()
+    {
+        EnsureFolder(TextureFolder);
+        const string path = TextureFolder + "/PanelLineNormal.asset";
+        bool existed = AssetDatabase.LoadAssetAtPath<Texture2D>(path) != null;
+        Texture2D texture = GetOrCreateTexture(path, 512, 512, BuildPanelLineNormalPixels);
+        if (!existed && texture != null)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.NormalMap;
+                importer.SaveAndReimport();
+                texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            }
+        }
+        return texture;
+    }
+
+    private static Color[] BuildPanelLineNormalPixels(int width, int height, int seed)
+    {
+        Color[] pixels = new Color[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                float nx = 0.5f;
+                float ny = 0.5f;
+
+                int sx = x % 64;
+                int sy = y % 64;
+                if (sx == 0 || sx == 1) nx = 0.36f;
+                else if (sx == 62 || sx == 63) nx = 0.64f;
+                if (sy == 0 || sy == 1) ny = 0.36f;
+                else if (sy == 62 || sy == 63) ny = 0.64f;
+
+                // 铆钉点：每个 64px 格中心做一个小凸起。
+                float rx = (x % 64) - 32f;
+                float ry = (y % 64) - 32f;
+                float dist = Mathf.Sqrt(rx * rx + ry * ry);
+                if (dist < 3.2f)
+                {
+                    nx = 0.5f + rx * 0.035f;
+                    ny = 0.5f + ry * 0.035f;
+                }
+
+                pixels[y * width + x] = new Color(nx, ny, 1f, 1f);
+            }
+        }
+        return pixels;
+    }
+
     // ---------------- 资源保存 ----------------
 
     private static Texture2D GetOrCreateTexture(string path, int width, int height, System.Func<int, int, int, Color[]> generator)

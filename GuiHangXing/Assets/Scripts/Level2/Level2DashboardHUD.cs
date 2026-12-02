@@ -194,7 +194,7 @@ public sealed class Level2DashboardHUD : MonoBehaviour
         if (warningBar != null)
         {
             float blink = 0.65f + 0.35f * Mathf.Sin(Time.time * 7f);
-            warningBar.color = new Color(1f, 0.62f, 0.29f, 0.55f + 0.45f * blink);
+            warningBar.color = new Color(0.94f, 0.39f, 0.30f, 0.55f + 0.45f * blink);
         }
 
         if (stateSasValue != null && sas != null)

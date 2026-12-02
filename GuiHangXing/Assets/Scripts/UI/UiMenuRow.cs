@@ -8,7 +8,8 @@ using UnityEngine.UI;
 /// 标签颜色轻微向暖金偏移；不改变布局，不产生每帧分配。
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class UiMenuRow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+public sealed class UiMenuRow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
+    ISelectHandler, IDeselectHandler, IPointerDownHandler, IPointerUpHandler
 {
     [SerializeField] private Graphic hoverFill;
     [SerializeField] private Graphic hoverBar;
@@ -18,27 +19,36 @@ public sealed class UiMenuRow : MonoBehaviour, IPointerEnterHandler, IPointerExi
     [SerializeField] private TMP_Text arrow;
     [SerializeField] private bool activeByDefault;
 
-    [SerializeField] private Color labelBaseColor = new Color(0.918f, 0.945f, 0.965f, 1f);
-    [SerializeField] private Color labelHoverColor = new Color(0.941f, 0.722f, 0.376f, 1f);
-    [SerializeField] private Color numberBaseColor = new Color(0.373f, 0.478f, 0.557f, 1f);
-    [SerializeField] private Color numberHoverColor = new Color(0.941f, 0.722f, 0.376f, 1f);
-    [SerializeField] private Color fillColor = new Color(0.941f, 0.722f, 0.376f, 0.075f);
-    [SerializeField] private Color barColor = new Color(0.941f, 0.722f, 0.376f, 0.9f);
+    [SerializeField] private Color labelBaseColor = new Color(0.953f, 0.937f, 0.898f, 1f);
+    [SerializeField] private Color labelHoverColor = new Color(1f, 0.969f, 0.913f, 1f);
+    [SerializeField] private Color numberBaseColor = new Color(0.655f, 0.682f, 0.663f, 1f);
+    [SerializeField] private Color numberHoverColor = new Color(0.843f, 0.718f, 0.478f, 1f);
+    [SerializeField] private Color fillColor = new Color(0.843f, 0.718f, 0.478f, 0.065f);
+    [SerializeField] private Color barColor = new Color(0.843f, 0.718f, 0.478f, 0.95f);
 
     private bool hovered;
+    private bool selected;
+    private bool pressed;
+    private bool wasInteractable;
     private float hover;
+    private Button button;
 
     private void Awake()
     {
-        hovered = activeByDefault;
+        button = GetComponent<Button>();
+        wasInteractable = button == null || button.IsInteractable();
+        hovered = false;
         hover = activeByDefault ? 1f : 0f;
         Apply(hover);
     }
 
     private void Update()
     {
-        float target = hovered ? 1f : 0f;
-        if (Mathf.Approximately(hover, target)) return;
+        bool interactable = button == null || button.IsInteractable();
+        float target = interactable && (hovered || selected || activeByDefault) ? 1f : 0f;
+        bool stateChanged = wasInteractable != interactable;
+        wasInteractable = interactable;
+        if (Mathf.Approximately(hover, target) && !stateChanged) return;
 
         hover = Mathf.MoveTowards(hover, target, Time.unscaledDeltaTime * 6.5f);
         Apply(hover);
@@ -52,6 +62,31 @@ public sealed class UiMenuRow : MonoBehaviour, IPointerEnterHandler, IPointerExi
     public void OnPointerExit(PointerEventData eventData)
     {
         hovered = false;
+        pressed = false;
+        Apply(hover);
+    }
+
+    public void OnSelect(BaseEventData eventData)
+    {
+        selected = true;
+    }
+
+    public void OnDeselect(BaseEventData eventData)
+    {
+        selected = false;
+    }
+
+    public void OnPointerDown(PointerEventData eventData)
+    {
+        pressed = eventData.button == PointerEventData.InputButton.Left &&
+                  (button == null || button.IsInteractable());
+        Apply(hover);
+    }
+
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        pressed = false;
+        Apply(hover);
     }
 
     private void Apply(float t)
@@ -63,10 +98,23 @@ public sealed class UiMenuRow : MonoBehaviour, IPointerEnterHandler, IPointerExi
         if (arrow != null) arrow.color = new Color(arrow.color.r, arrow.color.g, arrow.color.b, eased);
         if (label != null) label.color = Color.Lerp(labelBaseColor, labelHoverColor, eased);
         if (number != null) number.color = Color.Lerp(numberBaseColor, numberHoverColor, eased);
+        if (pressed)
+        {
+            if (label != null) label.color = new Color(labelHoverColor.r, labelHoverColor.g, labelHoverColor.b, 0.7f);
+            if (hoverFill != null) hoverFill.color = new Color(fillColor.r, fillColor.g, fillColor.b, 0.14f);
+        }
         if (description != null)
         {
-            Color descColor = new Color(0.941f, 0.722f, 0.376f, Mathf.Lerp(0.62f, 0.95f, eased));
+            Color descColor = new Color(0.82f, 0.816f, 0.784f, Mathf.Lerp(0.82f, 1f, eased));
             description.color = descColor;
+        }
+
+        if (button != null && !button.IsInteractable())
+        {
+            Color disabled = new Color(0.655f, 0.682f, 0.663f, 0.45f);
+            if (label != null) label.color = disabled;
+            if (number != null) number.color = disabled;
+            if (description != null) description.color = disabled;
         }
     }
 }

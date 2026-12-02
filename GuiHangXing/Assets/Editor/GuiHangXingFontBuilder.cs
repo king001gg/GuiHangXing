@@ -1,116 +1,80 @@
-using System;
-using System.IO;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
 
-/// <summary>
-/// 从随工程分发的 Noto Sans SC 字体生成 TextMeshPro 字体资产。
-/// 生成的字体资产供 HUD、任务简报、按钮等中文 UI 使用。
-/// </summary>
+/// <summary>静态真实字重，避免 Unity 将可变中文字体解析成 Thin。</summary>
 public static class GuiHangXingFontBuilder
 {
-    public const string SourceFontPath = "Assets/Fonts/NotoSansSC-VF.ttf";
-    public const string FontAssetPath = "Assets/Fonts/NotoSansSC SDF.asset";
-    public const string FontAssetName = "NotoSansSC SDF";
+    public const string SourceFontPath = "Assets/Fonts/NotoSansSC-Regular.ttf";
+    public const string SemiboldSourcePath = "Assets/Fonts/NotoSansSC-SemiBold.ttf";
+    public const string FontAssetPath = "Assets/Fonts/NotoSansSC Regular SDF.asset";
+    public const string SemiboldAssetPath = "Assets/Fonts/NotoSansSC SemiBold SDF.asset";
+    public const string FontAssetName = "NotoSansSC Regular SDF";
+    private static TMP_FontAsset regularFont;
+    private static TMP_FontAsset semiboldFont;
 
     [MenuItem("Tools/GuiHangXing/Rebuild Chinese TMP Font", false, 40)]
-    public static void BuildFontMenu()
-    {
-        BuildFontAsset();
-    }
+    public static void BuildFontMenu() { BuildFontAsset(); }
 
     public static void BuildFromCommandLine()
     {
-        TMP_FontAsset fontAsset = BuildFontAsset();
-        EditorApplication.Exit(fontAsset != null ? 0 : 1);
+        EnsureFonts(out TMP_FontAsset regular, out TMP_FontAsset semibold);
+        AssetDatabase.SaveAssets();
+        EditorApplication.Exit(regular != null && semibold != null ? 0 : 1);
     }
 
     public static TMP_FontAsset BuildFontAsset()
     {
-        Font sourceFont = AssetDatabase.LoadAssetAtPath<Font>(SourceFontPath);
-        if (sourceFont == null)
-        {
-            Debug.LogError("GuiHangXing: 找不到中文字体：" + SourceFontPath);
-            return null;
-        }
-
-        EnsureFontImportSettings();
-
-        // 动态字体资产：UI 中出现的字符会按需加入 SDF 图集。
-        // 这里先预热基础 ASCII 和少量常用汉字，减少运行时首次排版的压力。
-        TMP_FontAsset fontAsset = TMP_FontAsset.CreateFontAsset(
-            sourceFont,
-            90,
-            9,
-            GlyphRenderMode.SDFAA,
-            2048,
-            2048,
-            AtlasPopulationMode.Dynamic,
-            true);
-
-        if (fontAsset == null)
-        {
-            Debug.LogError("GuiHangXing: TMP 无法加载字体，请确认字体文件有效：" + SourceFontPath);
-            return null;
-        }
-
-        fontAsset.name = FontAssetName;
-
-        // 预热：只包含 ASCII 和少量标点，中文交给运行时动态生成。
-        fontAsset.TryAddCharacters(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:/.-%+°", out string missing);
-
-        if (!string.IsNullOrEmpty(missing))
-        {
-            Debug.LogWarning("GuiHangXing: 字体预热缺少字符：" + missing);
-        }
-
-        if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath) != null)
-        {
-            AssetDatabase.DeleteAsset(FontAssetPath);
-        }
-
-        AssetDatabase.CreateAsset(fontAsset, FontAssetPath);
-
-        // 字体图集与材质作为子资产写入 .asset 文件，否则重新打开工程会丢失。
-        Texture2D atlas = fontAsset.atlasTextures[0];
-        if (atlas != null)
-        {
-            atlas.name = FontAssetName + " Atlas";
-            AssetDatabase.AddObjectToAsset(atlas, fontAsset);
-        }
-
-        Material material = fontAsset.material;
-        if (material != null)
-        {
-            material.name = FontAssetName + " Material";
-            AssetDatabase.AddObjectToAsset(material, fontAsset);
-        }
-
-        EditorUtility.SetDirty(fontAsset);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.ImportAsset(FontAssetPath);
-
-        TMP_FontAsset savedAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);
-        if (savedAsset == null)
-        {
-            Debug.LogError("GuiHangXing: 字体资产保存失败：" + FontAssetPath);
-            return null;
-        }
-
-        Debug.Log("GuiHangXing: 中文 TMP 字体资产已生成 -> " + FontAssetPath);
-        return savedAsset;
+        EnsureFonts(out TMP_FontAsset regular, out TMP_FontAsset _);
+        return regular;
     }
 
-    private static void EnsureFontImportSettings()
+    public static void EnsureFonts(out TMP_FontAsset regular, out TMP_FontAsset semibold)
     {
-        TrueTypeFontImporter importer = AssetImporter.GetAtPath(SourceFontPath) as TrueTypeFontImporter;
-        if (importer == null) return;
+        if (regularFont == null) regularFont = EnsureFont(SourceFontPath, FontAssetPath, FontAssetName);
+        if (semiboldFont == null) semiboldFont = EnsureFont(SemiboldSourcePath, SemiboldAssetPath, "NotoSansSC SemiBold SDF");
+        regular = regularFont;
+        semibold = semiboldFont;
+    }
 
-        // 让字体数据随工程提供，保证打包后动态生成 glyph 时仍可读取字体源。
-        importer.includeFontData = true;
-        importer.fontTextureCase = FontTextureCase.Dynamic;
-        importer.SaveAndReimport();
+    private static TMP_FontAsset EnsureFont(string sourcePath, string assetPath, string assetName)
+    {
+        TMP_FontAsset existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+        if (existing != null) return existing;
+        Font source = AssetDatabase.LoadAssetAtPath<Font>(sourcePath);
+        if (source == null)
+        {
+            Debug.LogError("GuiHangXing: 静态字体缺失，请先运行 py tools/build_ui_fonts.py: " + sourcePath);
+            return null;
+        }
+        TrueTypeFontImporter importer = AssetImporter.GetAtPath(sourcePath) as TrueTypeFontImporter;
+        if (importer != null && (!importer.includeFontData || importer.fontTextureCase != FontTextureCase.Dynamic))
+        {
+            importer.includeFontData = true;
+            importer.fontTextureCase = FontTextureCase.Dynamic;
+            importer.SaveAndReimport();
+            source = AssetDatabase.LoadAssetAtPath<Font>(sourcePath);
+        }
+        TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(source, 90, 9, GlyphRenderMode.SDFAA,
+            2048, 2048, AtlasPopulationMode.Dynamic, true);
+        if (asset == null) return null;
+        asset.name = assetName;
+        AssetDatabase.CreateAsset(asset, assetPath);
+        asset.TryAddCharacters(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:/.-%+°−→←Δv·，。！？：；（）/发射任务成功失败桂航星油门分离姿态高度速度返回重试", out string _);
+        foreach (Texture2D atlas in asset.atlasTextures)
+        {
+            if (atlas == null) continue;
+            atlas.name = assetName + " Atlas";
+            if (!AssetDatabase.Contains(atlas)) AssetDatabase.AddObjectToAsset(atlas, asset);
+            EditorUtility.SetDirty(atlas);
+        }
+        asset.material.name = assetName + " Material";
+        if (!AssetDatabase.Contains(asset.material)) AssetDatabase.AddObjectToAsset(asset.material, asset);
+        EditorUtility.SetDirty(asset.material);
+        EditorUtility.SetDirty(asset);
+        AssetDatabase.SaveAssets();
+        Debug.Log("GuiHangXing: 真实中文字体 " + asset.faceInfo.styleName + " -> " + assetPath);
+        return asset;
     }
 }

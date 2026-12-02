@@ -36,6 +36,26 @@ public static class GuiHangXingRocketBuilder
         Material concrete = GuiHangXingBuildUtility.CreateStandardMaterial(
             "PadConcrete", new Color(0.33f, 0.32f, 0.30f), 0f, 0.15f);
 
+        // 面板线法线 + 材质区分：箭体哑光白、金属件高反射、红色件略塑料。
+        Texture2D panelNormal = GuiHangXingProceduralTextures.GetOrCreatePanelNormal();
+        if (panelNormal != null)
+        {
+            ApplyPanelNormal(white, panelNormal, 0.38f, new Vector2(4f, 9f));
+            ApplyPanelNormal(red, panelNormal, 0.3f, new Vector2(5f, 8f));
+        }
+        dark.SetFloat("_Metallic", 0.88f);
+        dark.SetFloat("_Glossiness", 0.62f);
+        silver.SetFloat("_Metallic", 0.96f);
+        silver.SetFloat("_Glossiness", 0.82f);
+        red.SetFloat("_Metallic", 0.05f);
+        red.SetFloat("_Glossiness", 0.42f);
+        white.SetFloat("_Metallic", 0.06f);
+        white.SetFloat("_Glossiness", 0.34f);
+        EditorUtility.SetDirty(dark);
+        EditorUtility.SetDirty(silver);
+        EditorUtility.SetDirty(red);
+        EditorUtility.SetDirty(white);
+
         Texture2D softCircle = GuiHangXingBuildUtility.CreateSoftCircleTexture();
         Material flameOuterMaterial = GuiHangXingBuildUtility.CreateParticleMaterial(
             "EngineFlameOuter", "Legacy Shaders/Particles/Additive",
@@ -49,6 +69,9 @@ public static class GuiHangXingRocketBuilder
         Material dustMaterial = GuiHangXingBuildUtility.CreateParticleMaterial(
             "LaunchDust", "Legacy Shaders/Particles/Alpha Blended",
             new Color(0.55f, 0.50f, 0.42f, 0.35f), softCircle);
+        Material cryoMaterial = GuiHangXingBuildUtility.CreateParticleMaterial(
+            "CryogenicVent", "Legacy Shaders/Particles/Alpha Blended",
+            new Color(0.86f, 0.92f, 1f, 0.22f), softCircle);
 
         // P3 程序化细节：熏黑 / 流痕 / 铭牌贴图与材质。
         Material sootMaterial;
@@ -189,6 +212,7 @@ public static class GuiHangXingRocketBuilder
         ParticleSystem exhaust = CreateExhaustParticles(root.transform, smokeMaterial);
         ParticleSystem separationSmoke = CreateSeparationSmoke(root.transform, smokeMaterial);
         ParticleSystem launchDust = CreateLaunchDust(dustMaterial);
+        CreateCryoVent(root.transform, cryoMaterial);
 
         // 绑定视觉控制器引用。
         SerializedObject visualData = new SerializedObject(visual);
@@ -223,6 +247,113 @@ public static class GuiHangXingRocketBuilder
         result.launchDust = launchDust;
         result.separationSmoke = separationSmoke;
         return result;
+    }
+
+    private static void ApplyPanelNormal(Material material, Texture2D normalMap, float scale, Vector2 tiling)
+    {
+        if (material == null || normalMap == null) return;
+        material.EnableKeyword("_NORMALMAP");
+        material.SetTexture("_BumpMap", normalMap);
+        material.SetFloat("_BumpScale", scale);
+        material.SetTextureScale("_BumpMap", tiling);
+        EditorUtility.SetDirty(material);
+    }
+
+    private static void AddHardwareDetail(Transform parent, Material dark, Material silver, Material red)
+    {
+        // 底部四根推进剂管线。
+        for (int i = 0; i < 4; i++)
+        {
+            float radians = (45f + i * 90f) * Mathf.Deg2Rad;
+            Vector3 position = new Vector3(Mathf.Cos(radians) * 0.74f, 0.92f, Mathf.Sin(radians) * 0.74f);
+            GuiHangXingBuildUtility.CreatePrimitive(
+                PrimitiveType.Cylinder, "Feed Line " + (i + 1), parent,
+                position, new Vector3(0.035f, 0.8f, 0.035f),
+                Quaternion.identity, i % 2 == 0 ? silver : dark);
+        }
+
+        // 环向加强筋 / 接缝。
+        GuiHangXingBuildUtility.CreatePrimitive(
+            PrimitiveType.Cylinder, "Body Rib A", parent,
+            new Vector3(0f, 2.35f, 0f), new Vector3(1.345f, 0.022f, 1.345f),
+            Quaternion.identity, dark);
+        GuiHangXingBuildUtility.CreatePrimitive(
+            PrimitiveType.Cylinder, "Body Rib B", parent,
+            new Vector3(0f, 3.1f, 0f), new Vector3(1.34f, 0.018f, 1.34f),
+            Quaternion.identity, dark);
+
+        // 箭体侧壁的小检修口 / 阀门盒。
+        for (int i = 0; i < 6; i++)
+        {
+            float radians = (i * 60f) * Mathf.Deg2Rad;
+            float height = 1.45f + (i % 3) * 0.72f;
+            Vector3 position = new Vector3(Mathf.Cos(radians) * 0.655f, height, Mathf.Sin(radians) * 0.655f);
+            GuiHangXingBuildUtility.CreatePrimitive(
+                PrimitiveType.Cube, "Greeble Box " + (i + 1), parent,
+                position, new Vector3(0.16f, 0.12f, 0.07f),
+                Quaternion.Euler(0f, -i * 60f, 0f), i % 3 == 0 ? silver : dark);
+        }
+
+        // 底部红色警示条。
+        for (int i = 0; i < 2; i++)
+        {
+            GuiHangXingBuildUtility.CreatePrimitive(
+                PrimitiveType.Cube, "Warning Stripe " + (i + 1), parent,
+                new Vector3(Mathf.Cos(i * Mathf.PI) * 0.67f, 1.1f + i * 0.22f, Mathf.Sin(i * Mathf.PI) * 0.67f),
+                new Vector3(0.18f, 0.06f, 0.02f),
+                Quaternion.Euler(0f, -i * 180f, 0f), red);
+        }
+    }
+
+    private static void CreateCryoVent(Transform parent, Material material)
+    {
+        GameObject ventObject = new GameObject("Cryogenic Vent");
+        ventObject.transform.SetParent(parent, false);
+        ventObject.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+
+        ParticleSystem particles = ventObject.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = particles.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 5.5f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 0.9f);
+        main.startColor = new Color(0.82f, 0.90f, 1f, 0.20f);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 80;
+        main.gravityModifier = -0.025f;
+        main.playOnAwake = true;
+
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.rateOverTime = 12f;
+
+        ParticleSystem.ShapeModule shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.72f;
+
+        ParticleSystem.VelocityOverLifetimeModule velocity = particles.velocityOverLifetime;
+        velocity.enabled = true;
+        velocity.y = new ParticleSystem.MinMaxCurve(-0.06f);
+
+        ParticleSystem.SizeOverLifetimeModule size = particles.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 1.7f));
+
+        ParticleSystem.ColorOverLifetimeModule color = particles.colorOverLifetime;
+        color.enabled = true;
+        Gradient gradient = new Gradient();
+        gradient.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0.22f, 0f), new GradientAlphaKey(0.10f, 0.6f), new GradientAlphaKey(0f, 1f) });
+        color.color = new ParticleSystem.MinMaxGradient(gradient);
+
+        ParticleSystem.NoiseModule noise = particles.noise;
+        noise.enabled = true;
+        noise.strength = 0.12f;
+        noise.frequency = 0.3f;
+
+        ParticleSystemRenderer renderer = ventObject.GetComponent<ParticleSystemRenderer>();
+        renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        renderer.sharedMaterial = material;
+        particles.Play();
     }
 
     private static GameObject BuildBooster(

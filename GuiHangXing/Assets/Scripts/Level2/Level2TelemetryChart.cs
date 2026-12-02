@@ -9,9 +9,9 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class Level2TelemetryChart : MaskableGraphic
 {
-    [SerializeField] private Color altitudeColor = new Color(0.35f, 0.95f, 0.9f, 1f);
-    [SerializeField] private Color speedColor = new Color(1f, 0.77f, 0.3f, 1f);
-    [SerializeField] private Color gridColor = new Color(0.55f, 0.75f, 0.85f, 0.12f);
+    [SerializeField] private Color altitudeColor = new Color(0.655f, 0.839f, 0.796f, 1f);
+    [SerializeField] private Color speedColor = new Color(0.843f, 0.718f, 0.478f, 1f);
+    [SerializeField] private Color gridColor = new Color(1f, 1f, 1f, 0.10f);
     [SerializeField] private float lineThickness = 2.2f;
 
     private readonly List<float> altitudes = new List<float>(512);
@@ -104,8 +104,27 @@ public sealed class Level2TelemetryChart : MaskableGraphic
             float value = Mathf.Clamp01(samples[i] / Mathf.Max(0.001f, normalizeMax));
             Vector2 point = new Vector2(x, rect.yMin + rect.height * value);
 
-            if (i > 0) AddLine(vh, previous, point, lineThickness, color);
+            if (i > 0)
+            {
+                AddLine(vh, previous, point, lineThickness * 3.2f, new Color(color.r, color.g, color.b, 0.12f));
+                AddLine(vh, previous, point, lineThickness, color);
+            }
             previous = point;
+        }
+    }
+
+    private static void AddDashedLine(VertexHelper vh, Vector2 a, Vector2 b, float thickness, Color color, float dash, float gap)
+    {
+        Vector2 direction = b - a;
+        float length = direction.magnitude;
+        if (length < 0.001f) return;
+        Vector2 unit = direction / length;
+        float cursor = 0f;
+        while (cursor < length)
+        {
+            float end = Mathf.Min(cursor + dash, length);
+            AddLine(vh, a + unit * cursor, a + unit * end, thickness, color);
+            cursor += dash + gap;
         }
     }
 

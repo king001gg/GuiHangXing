@@ -32,6 +32,20 @@ public sealed class MenuBackButton : MonoBehaviour
     [Header("行为")]
     [SerializeField] private string entrySceneName = "GuiHangXingEntry";
 
+    private GameObject menuCanvas;
+    private bool requestedVisible = true;
+
+    public void SetVisible(bool visible)
+    {
+        requestedVisible = visible;
+        if (menuCanvas != null) menuCanvas.SetActive(visible);
+    }
+
+    private void OnDestroy()
+    {
+        if (menuCanvas != null) Destroy(menuCanvas);
+    }
+
     private void Start()
     {
         EnsureEventSystem();
@@ -46,9 +60,12 @@ public sealed class MenuBackButton : MonoBehaviour
 
     private void CreateButton()
     {
+        if (menuCanvas != null) return;
         GameObject canvasObject = new GameObject(
             "Menu Back Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
 
+        menuCanvas = canvasObject;
+        menuCanvas.SetActive(requestedVisible);
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 120;
@@ -80,7 +97,7 @@ public sealed class MenuBackButton : MonoBehaviour
         button.transition = Selectable.Transition.None;
         button.onClick.AddListener(ReturnToMenu);
 
-        Color borderColor = new Color(0.561f, 0.914f, 0.871f, 0.24f);
+        Color borderColor = new Color(0.843f, 0.718f, 0.478f, 0.32f);
         CreateBorderLine(buttonObject.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 1f), borderColor);
         CreateBorderLine(buttonObject.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 1f), borderColor);
         CreateBorderLine(buttonObject.transform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(1f, 0f), borderColor);

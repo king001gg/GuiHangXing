@@ -514,6 +514,39 @@ public static class GuiHangXingSceneBuilder
             PrimitiveType.Cube, "Crane Arm", towerRoot,
             new Vector3(-4.6f, 11.25f, 0f), new Vector3(3.0f, 0.16f, 0.2f),
             Quaternion.identity, warningMaterial);
+
+        // 塔身红色警示灯：正弦波脉冲（自发光 + 点光源），带相位差。
+        Vector3[] beaconPositions =
+        {
+            new Vector3(-5.34f, 4.1f, 0.0f),
+            new Vector3(-5.34f, 7.4f, 0.0f),
+            new Vector3(-5.34f, 11.1f, 0.0f)
+        };
+        for (int i = 0; i < beaconPositions.Length; i++)
+        {
+            Material beaconMaterial = GuiHangXingBuildUtility.CreateEmissiveMaterial(
+                "TowerBeaconRed" + (i + 1), new Color(1f, 0.12f, 0.06f));
+            GameObject beacon = GuiHangXingBuildUtility.CreatePrimitive(
+                PrimitiveType.Sphere, "Tower Beacon " + (i + 1), towerRoot,
+                beaconPositions[i], Vector3.one * 0.18f, Quaternion.identity, beaconMaterial);
+
+            Light beaconLight = beacon.AddComponent<Light>();
+            beaconLight.type = LightType.Point;
+            beaconLight.color = new Color(1f, 0.2f, 0.1f);
+            beaconLight.range = 4f;
+            beaconLight.intensity = 1f;
+            beaconLight.shadows = LightShadows.None;
+
+            WarningLightPulse pulse = beacon.AddComponent<WarningLightPulse>();
+            SerializedObject pulseData = new SerializedObject(pulse);
+            pulseData.FindProperty("targetRenderer").objectReferenceValue = beacon.GetComponent<MeshRenderer>();
+            pulseData.FindProperty("targetLight").objectReferenceValue = beaconLight;
+            pulseData.FindProperty("baseColor").colorValue = new Color(1f, 0.16f, 0.08f);
+            pulseData.FindProperty("baseIntensity").floatValue = 1.6f;
+            pulseData.FindProperty("frequency").floatValue = 0.7f;
+            pulseData.FindProperty("phase").floatValue = i * 1.1f;
+            pulseData.ApplyModifiedPropertiesWithoutUndo();
+        }
     }
 
     private static void BuildFuelTanks(Material tankMaterial, Material bandMaterial, Material baseMaterial)

@@ -6,20 +6,20 @@ using UnityEngine;
 /// </summary>
 public static class GuiHangXingUiTheme
 {
-    public static readonly Color Bg = Hex(0x04, 0x06, 0x0A);
-    public static readonly Color BgPanel = Hex(0x0A, 0x12, 0x1C);
-    public static readonly Color Ink = Hex(0xEA, 0xF1, 0xF6);
-    public static readonly Color InkDim = Hex(0x9F, 0xB3, 0xC4);
-    public static readonly Color InkFaint = Hex(0x5F, 0x7A, 0x8E);
-    public static readonly Color Gold = Hex(0xF0, 0xB8, 0x60);
-    public static readonly Color Ice = Hex(0x8F, 0xE9, 0xDE);
+    public static readonly Color Bg = Hex(0x0D, 0x12, 0x16);
+    public static readonly Color BgPanel = Hex(0x19, 0x1F, 0x23);
+    public static readonly Color Ink = Hex(0xF3, 0xEF, 0xE5);
+    public static readonly Color InkDim = Hex(0xD1, 0xD0, 0xC8);
+    public static readonly Color InkFaint = Hex(0xA7, 0xAE, 0xA9);
+    public static readonly Color Gold = Hex(0xD7, 0xB7, 0x7A);
+    public static readonly Color Ice = Hex(0xA7, 0xD6, 0xCB);
     public static readonly Color Amber = Hex(0xFF, 0x9E, 0x4A);
     public static readonly Color Red = Hex(0xFF, 0x5C, 0x4C);
     public static readonly Color Green = Hex(0x6E, 0xE7, 0xA8);
 
-    public static readonly Color Panel = new Color(0.016f, 0.035f, 0.055f, 0.93f);
-    public static readonly Color PanelDeep = new Color(0.010f, 0.020f, 0.033f, 0.97f);
-    public static readonly Color GhostButtonFill = new Color(0.024f, 0.055f, 0.078f, 0.35f);
+    public static readonly Color Panel = new Color(0.075f, 0.090f, 0.100f, 0.97f);
+    public static readonly Color PanelDeep = new Color(0.045f, 0.060f, 0.070f, 0.98f);
+    public static readonly Color GhostButtonFill = new Color(0.12f, 0.13f, 0.13f, 0.62f);
 
     public static Color Hair(float alpha)
     {
